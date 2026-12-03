@@ -1,0 +1,46 @@
+# LaTeX build output
+out/
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.fot
+*.idx
+*.ilg
+*.ind
+*.lof
+*.log
+*.lot
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.xdv
+*.4ct
+*.4tc
+*.idv
+*.lg
+*.tmp
+*.xref
+
+# Generated bibliography and index files
+*.acn
+*.acr
+*.alg
+*.glg
+*.glo
+*.gls
+*.ist
+
+# Generated conversion artifact; keep its EPS source
+src/logo-unicamp-eps-converted-to.pdf
+
+# Editor and OS files
+*.swp
+*.swo
+*~
+.DS_Store
