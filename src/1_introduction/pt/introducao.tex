@@ -1,0 +1,124 @@
+%! Author = kleberkruger
+%! Date = 03/12/26
+
+
+\chapter{Introdução} \label{ch:Introducao}
+
+% -----------------------------------------------------------------------------
+% Contexto: demanda por memória e a chegada das NVMs
+% -----------------------------------------------------------------------------
+A crescente demanda por aplicações intensivas em dados tem impulsionado uma profunda transformação na arquitetura dos sistemas computacionais.
+Áreas como inteligência artificial, aprendizado de máquina, bancos de dados em memória, processamento de grandes volumes de dados (\textit{Big Data}), computação científica e serviços em nuvem exigem volumes cada vez maiores de memória, elevada largura de banda, baixa latência e maior eficiência energética.
+Este cenário tem evidenciado limitações importantes das arquiteturas tradicionais baseadas exclusivamente em DRAM, motivando o desenvolvimento de novas tecnologias capazes de atender às demandas dos sistemas computacionais modernos.
+
+Nesse contexto, as Memórias Não Voláteis (\textit{Non-Volatile Memory} -- NVM) surgem como uma das principais candidatas para compor a próxima geração da hierarquia de memória.
+Diferentemente das memórias voláteis, as NVMs preservam seu conteúdo mesmo após interrupções de energia, oferecem latência de acesso próxima à da DRAM e significativamente inferior à dos dispositivos de armazenamento secundário, além de elevada densidade e menor consumo energético.
+Tecnologias como \textit{Phase Change Memory} (PCM), \textit{Spin-Transfer Torque RAM} (STT-RAM), \textit{Resistive RAM} (ReRAM) e Intel \textit{Optane} DC \textit{Persistent Memory} (3D XPoint) vêm demonstrando avanços contínuos, aproximando suas latências das observadas em DRAM e ampliando sua capacidade e eficiência energética.
+
+A incorporação desses dispositivos à hierarquia de memória permite que dados persistentes sejam acessados diretamente por meio de operações \textit{load/store}, eliminando a serialização/desserialização e a transferência frequente de dados entre a memória principal e o armazenamento secundário.
+Em bancos de dados em memória, por exemplo, a persistência nativa reduz o tempo de recuperação após falhas, dispensando a reconstrução completa das estruturas de dados.
+Em ambientes de nuvem, serviços podem reiniciar mais rapidamente, preservando parte do estado previamente armazenado em memória.
+Aplicações de inteligência artificial, cujos modelos frequentemente ocupam centenas de gigabytes, memórias persistentes de alta capacidade podem reduzir o tempo de carregamento dos modelos e acelerar a recuperação de servidores após falhas.
+
+% -----------------------------------------------------------------------------
+% Problema: crash consistency
+% -----------------------------------------------------------------------------
+Essa persistência, entretanto, introduz um desafio inexistente em sistemas baseados exclusivamente em memória volátil.
+Em arquiteturas tradicionais, uma interrupção inesperada simplesmente descarta o conteúdo da memória principal.
+Quando a memória é persistente, por outro lado, uma falha pode interromper atualizações em andamento e deixar estruturas de dados permanentemente inconsistentes.
+Considere, por exemplo, uma atualização que modifica múltiplas linhas de cache: caso o sistema falhe após apenas parte dessas linhas ter sido persistida, a estrutura permanecerá inconsistente mesmo após o reinício da máquina.
+Esse problema, conhecido como \textit{crash consistency}, é um dos principais obstáculos à adoção de NVM como memória principal.
+
+%% TODO: incluir figura exemplificando uma atualização inconsistente.
+
+Diversas soluções têm sido propostas para garantir a recuperação do sistema após falhas, incluindo \textit{logging}, \textit{shadow paging}, \textit{copy-on-write} e \textit{checkpointing}.
+Em geral, essas abordagens procuram assegurar que todas as modificações pertencentes a uma atualização sejam persistidas de maneira atômica.
+Apesar dos avanços, elas ainda apresentam três limitações importantes.
+Primeiro, muitas exigem modificações nas aplicações por meio de modelos de programação específicos, reduzindo sua transparência ao software (\autoref{fig:softwarebasedtransparent}). Segundo, várias realizam operações de persistência no caminho crítico de execução, aumentando a latência percebida pelas aplicações.
+Terceiro, mecanismos baseados em \textit{logging} geram abundância de escritas adicionais na memória persistente, elevando o tráfego entre processador e memória e degradando o desempenho de aplicações intensivas em memória.
+
+\begin{figure}[ht]
+    \centering
+    \begin{subfigure}[b]{.49\linewidth}
+        \centering
+        \lstinputlisting[language=C++,label={lst:lstinputlisting21}]{1_introduction/src/software_based_code.cpp}
+        \caption{Software-based}
+    \end{subfigure}
+    \begin{subfigure}[b]{.49\linewidth}
+        \centering
+        \lstinputlisting[language=C++,label={lst:lstinputlisting22}]{1_introduction/src/software_transparent_code.cpp}
+        \caption{Software-transparent}
+    \end{subfigure}
+    \caption{Examples of software-based and software-transparent implementations. The second does not require changes to the application's source code.}
+    \label{fig:softwarebasedtransparent}
+\end{figure}
+
+Nesse cenário, ao menos duas questões surgem:
+\begin{enumerate}
+    \item Como garantir \textit{crash consistency} de forma transparente ao software, sem colocar as operações de persistência no caminho crítico da execução?
+    \item Como reduzir o volume de escritas e o tráfego entre processador e memória gerados pelos mecanismos de \textit{logging}?
+\end{enumerate}
+
+A resposta para essas questões pode estar na combinação de \textit{checkpointing} em hardware com arquiteturas de \textit{Processing-in-Memory} (PIM).
+PIM vem sendo explorado como alternativa para reduzir o custo da movimentação de dados entre processador e memória, reconhecida atualmente como um dos principais gargalos dos sistemas computacionais modernos.
+Ao deslocar operações para próximo dos dados, PIM reduz o tráfego no barramento de memória, melhora a eficiência energética e possibilita maior paralelismo.
+Embora amplamente investigado em bancos de dados, grafos e inteligência artificial, seu uso para otimizar mecanismos de consistência em memórias persistentes permanece pouco explorado.
+Explorar plenamente esse potencial, contudo, requer um mecanismo que decida \emph{quando} e \emph{o que} registrar, adaptando-se ao comportamento de cada aplicação.
+
+
+\section{Contributions} \label{sec:Contributions}
+
+Esta tese apresenta três contribuições principais para a garantia de \textit{crash consistency} em sistemas baseados em NVM. A primeira é a arquitetura DONUTS, um mecanismo de \textit{checkpointing} transparente ao software apoiado em PIM. A segunda é um conjunto de estratégias de \textit{logging} (\textit{Logging-on-Read} e \textit{Logging-on-Write}) que exploram diferentes compromissos entre eficiência de persistência e desempenho.
+A terceira é uma política híbrida adaptativa que seleciona dinamicamente a estratégia de \textit{logging} mais adequada a cada região do código.
+
+%\begin{figure}[ht]
+%    \centering
+%    \begin{subfigure}{0.35\textwidth}
+%        \centering
+%        \includegraphics[height=7cm]{1_introduction/fig/others_propose.pdf}
+%        \caption{Other mechanisms}
+%        \label{Fig:ProposeOthers}
+%    \end{subfigure}
+%    \begin{subfigure}{0.35\textwidth}
+%        \centering
+%        \includegraphics[height=7cm]{1_introduction/fig/donuts_propose.pdf}
+%        \caption{DONUTS}
+%        \label{Fig:ProposeDonuts}
+%    \end{subfigure}
+%    \caption{Previous crash consistency mechanisms and the DONUTS method using PIM.}
+%    \label{Fig:ProposeOthersVsDonuts}
+%\end{figure}
+
+\paragraph{DONUTS} Propomos a arquitetura DONUTS (\textit{DON't paUse The perSistence}), um mecanismo transparente ao software para garantia de \textit{crash consistency} em sistemas com memória não volátil.
+DONUTS integra o \textit{checkpointing} à política de substituição da cache, permitindo a formação de épocas dinâmicas (\textit{dynamic epochs}) e a realização de \textit{checkpoints} assíncronos, fora do caminho crítico da execução.
+Diferentemente dos mecanismos anteriores, as operações de \textit{logging} são realizadas próximas à memória por meio de PIM, reduzindo o tráfego entre processador e memória (\autoref{Fig:ProposeOthersVsDonuts}).
+%% TODO: resultados quantitativos principais (ex.: "nossos resultados mostram que DONUTS reduz o overhead em X× em relação a Y").
+%% TODO: publicações correspondentes, no formato abaixo.
+\begin{itemize}
+    \item Kleber Kruger, \ldots, and Rodolfo Azevedo. \textit{Título}. In \textit{Conferência/Periódico}, páginas, ano.
+\end{itemize}
+
+\paragraph{Logging-on-Read e Logging-on-Write} Propomos e avaliamos duas estratégias de \textit{logging} para a arquitetura DONUTS. A estratégia \textit{Logging-on-Read} (LoR) estabelece os fundamentos da arquitetura ao antecipar a geração dos registros de recuperação no momento da leitura dos dados.
+A estratégia \textit{Logging-on-Write} (LoW) registra apenas os dados efetivamente modificados, reduzindo a geração de registros desnecessários, o consumo de largura de banda e o espaço ocupado pelos \textit{checkpoints}.
+%% TODO: resultados quantitativos e publicações correspondentes.
+
+\paragraph{Política híbrida adaptativa} Propomos uma política que combina as vantagens de LoR e LoW. Em vez de adotar uma única estratégia durante toda a execução, o mecanismo caracteriza dinamicamente o comportamento das diferentes regiões do código e seleciona, para cada uma, a política de \textit{logging} mais adequada.
+Essa abordagem minimiza operações desnecessárias de \textit{logging} e o tráfego entre processador e memória, conciliando eficiência de persistência e desempenho.
+%% TODO: resultados quantitativos e publicações correspondentes.
+
+
+\section{Organization} \label{Sec:Organization}
+
+Este documento contém \textbf{N} capítulos, sendo o primeiro esta introdução.
+Os capítulos restantes estão divididos em quatro partes: fundamentação, DONUTS, avaliação e conclusão.
+%% TODO: ajustar o número de capítulos e as partes conforme a versão final.
+
+\paragraph{Fundamentação} O \autoref{Cap:BackgroundAndRelatedWorks} apresenta o contexto em que esta tese foi desenvolvida.
+Inicia com as memórias não voláteis e o problema de \textit{crash consistency}; em seguida, apresenta as técnicas de \textit{checkpointing} e \textit{logging} e o conceito de \textit{Processing-in-Memory}.
+Por fim, discute os trabalhos relacionados, divididos entre soluções em software e em hardware, e posiciona esta tese nesse cenário.
+
+\paragraph{DONUTS} O \autoref{Cap:DONUTS} descreve a arquitetura DONUTS e sua implementação: a integração do \textit{checkpointing} à política de substituição da cache, a formação de épocas dinâmicas, o uso de PIM e as estratégias LoR, LoW e a política híbrida adaptativa.
+
+\paragraph{Avaliação} O \autoref{Cap:Evaluation} apresenta a metodologia e os parâmetros de avaliação e os resultados obtidos, comparando DONUTS com outros mecanismos de \textit{crash consistency}.
+
+\paragraph{Conclusão} O \autoref{Cap:Conclusion} conclui esta tese e apresenta trabalhos futuros.
