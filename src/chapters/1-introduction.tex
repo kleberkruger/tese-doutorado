@@ -72,39 +72,45 @@ A resposta para essas questões pode estar na combinação de \textit{checkpoint
 
 A principal contribuição desta tese é o DONUTS (\textit{DON't paUse The perSistence}), um mecanismo de hardware que garante \textit{crash consistency} de forma transparente ao software em sistemas com NVM. O DONUTS foi construído em quatro etapas, cada uma voltada a uma limitação da etapa anterior. Primeiro, integramos os \textit{checkpoints} à política de substituição da cache. Em seguida, transferimos as operações de \textit{logging} para a memória por meio de PIM. Depois, reduzimos a quantidade de registros de \textit{log} desnecessários. Por fim, combinamos as duas estratégias de \textit{logging} resultantes em uma política que escolhe, a cada época, a mais adequada à região de memória em execução.
 
-\paragraph{\textit{Checkpoints} integrados à política de substituição da cache} Na primeira etapa, avaliamos se os \textit{checkpoints} poderiam ser delimitados por eventos da política de substituição da cache, em vez de intervalos fixos. Para isso, propusemos a política LRU-R (\textit{Least Recently Used Read}), que prioriza a remoção de blocos limpos e mantém os blocos modificados na cache por mais tempo. Essa integração produz épocas com intervalos dinâmicos e permite persistir os dados de forma assíncrona, em \textit{group-commit}. Os resultados validaram a hipótese: delimitar os \textit{checkpoints} pela política de substituição não prejudicou o desempenho das aplicações. Essa etapa foi publicada em:
-\begin{itemize}
-    \item Kleber Kruger, Rodolfo Azevedo e Ricardo Pannain. DONUTS: Um Eficiente Método de \textit{Checkpointing} em Memórias Não Voláteis. In \textit{Anais do XXII Simpósio em Sistemas Computacionais de Alto Desempenho (SSCAD)}, páginas 120--131, 2021.
-\end{itemize}
+\begin{enumerate}[label=\Alph*)]
+    \item \textbf{\textit{Checkpoints} integrados à política de substituição da cache.} Na primeira etapa, avaliamos se os \textit{checkpoints} poderiam ser delimitados por eventos da política de substituição da cache, em vez de intervalos fixos. Para isso, propusemos a política LRU-R (\textit{Least Recently Used Read}), que prioriza a remoção de blocos limpos e mantém os blocos modificados na cache por mais tempo. Essa integração produz épocas com intervalos dinâmicos e permite persistir os dados de forma assíncrona, em \textit{group-commit}. Os resultados validaram a hipótese: delimitar os \textit{checkpoints} pela política de substituição não prejudicou o desempenho das aplicações. Essa etapa foi publicada em:
+    \begin{itemize}
+        \item Kleber Kruger, Rodolfo Azevedo e Ricardo Pannain. DONUTS: Um Eficiente Método de \textit{Checkpointing} em Memórias Não Voláteis. In \textit{Anais do XXII Simpósio em Sistemas Computacionais de Alto Desempenho (SSCAD)}, páginas 120--131, 2021.
+    \end{itemize}
 
-\paragraph{\textit{Logging} via PIM} Na segunda etapa, transferimos as operações de \textit{logging} do processador para a memória por meio de PIM. Nessa versão, os registros de recuperação são gerados quando os dados são lidos, estratégia que depois chamamos de \textit{Logging-on-Read} (LoR). Com isso, os registros de \textit{log} deixam de trafegar entre processador e memória, o que reduz a demanda de largura de banda no barramento. Até onde sabemos, o DONUTS é o primeiro mecanismo de \textit{checkpointing} para memória principal não volátil, transparente ao software, a realizar as operações de \textit{undo logging} dentro dos próprios chips de memória: bancos de \textit{log} são acrescentados a cada chip e acionados por comandos DDR estendidos, de modo que os dados de \textit{log} não trafegam pelo barramento processador--memória. Trabalhos anteriores e contemporâneos já levavam operações de recuperação para o subsistema de memória, mas em outros pontos da hierarquia, como controladores de módulo, dispositivos CXL e \textit{switches}, e, em geral, com interfaces explícitas (\autoref{sec:rwmemoria}). Em comparação com o PiCL, o mecanismo de melhor desempenho até então, o DONUTS reduziu em 50,6\% as escritas na NVM e apresentou \textit{overhead} de tempo de execução de 1,8\%, contra 5,65\% do PiCL. Essa etapa foi publicada em:
-\begin{itemize}
-    \item Kleber Kruger, Ricardo Pannain e Rodolfo Azevedo. DONUTS: An Efficient Method for Checkpointing in Non-Volatile Memories. \textit{Concurrency and Computation: Practice and Experience}, 35(18):e7574, 2023.
-\end{itemize}
+    \item \textbf{\textit{Logging} via PIM.} Na segunda etapa, transferimos as operações de \textit{logging} do processador para a memória por meio de PIM. Nessa versão, os registros de recuperação são gerados quando os dados são lidos, estratégia que depois chamamos de \textit{Logging-on-Read} (LoR). Com isso, os registros de \textit{log} deixam de trafegar entre processador e memória, o que reduz a demanda de largura de banda no barramento. Até onde sabemos, o DONUTS é o primeiro mecanismo de \textit{checkpointing} para memória principal não volátil, transparente ao software, a realizar as operações de \textit{undo logging} dentro dos próprios chips de memória: bancos de \textit{log} são acrescentados a cada chip e acionados por comandos DDR estendidos, de modo que os dados de \textit{log} não trafegam pelo barramento processador--memória. Trabalhos anteriores e contemporâneos já levavam operações de recuperação para o subsistema de memória, mas em outros pontos da hierarquia, como controladores de módulo, dispositivos CXL e \textit{switches}, e, em geral, com interfaces explícitas (\autoref{sec:rwmemoria}). Em comparação com o PiCL, o mecanismo de melhor desempenho até então, o DONUTS reduziu em 50,6\% as escritas na NVM e apresentou \textit{overhead} de tempo de execução de 1,8\%, contra 5,65\% do PiCL. Essa etapa foi publicada em:
+    \begin{itemize}
+        \item Kleber Kruger, Ricardo Pannain e Rodolfo Azevedo. DONUTS: An Efficient Method for Checkpointing in Non-Volatile Memories. \textit{Concurrency and Computation: Practice and Experience}, 35(18):e7574, 2023.
+    \end{itemize}
 
-\paragraph{\textit{Logging-on-Write}} Na terceira etapa, observamos que a estratégia LoR gera registros para todos os dados lidos, inclusive para aqueles que nunca são modificados. Esses registros desnecessários consomem largura de banda interna da memória e energia, além de reduzir a vida útil do dispositivo. Propusemos então a estratégia \textit{Logging-on-Write} (LoW), que adia o \textit{logging} para a fase de \textit{commit} da época e registra apenas os dados efetivamente modificados. Em aplicações \textit{multi-core}, LoW reduziu em média 42\% as escritas de \textit{log} e 32\% o consumo de energia, mantendo o desempenho do DONUTS original. Essa etapa foi publicada em:
+    \item \textbf{\textit{Logging-on-Write}.} Na terceira etapa, observamos que a estratégia LoR gera registros para todos os dados lidos, inclusive para aqueles que nunca são modificados. Esses registros desnecessários consomem largura de banda interna da memória e energia, além de reduzir a vida útil do dispositivo. Propusemos então a estratégia \textit{Logging-on-Write} (LoW), que adia o \textit{logging} para a fase de \textit{commit} da época e registra apenas os dados efetivamente modificados. Em aplicações \textit{multi-core}, LoW reduziu em média 42\% as escritas de \textit{log} e 32\% o consumo de energia, mantendo o desempenho do DONUTS original. Essa etapa foi publicada em:
 % [CONFLICT: o artigo do SBAC-PAD 2023 informa 33% de redução de energia na introdução e 32% na conclusão. Confirmar o valor correto.]
-\begin{itemize}
-    \item Kleber Kruger, Ricardo Pannain e Rodolfo Azevedo. Using Logging-on-Write to Improve Non-Volatile Memory Checkpoints via Processing-in-Memory. In \textit{IEEE 35th International Symposium on Computer Architecture and High Performance Computing (SBAC-PAD)}, páginas 68--77, 2023.
-\end{itemize}
+    \begin{itemize}
+        \item Kleber Kruger, Ricardo Pannain e Rodolfo Azevedo. Using Logging-on-Write to Improve Non-Volatile Memory Checkpoints via Processing-in-Memory. In \textit{IEEE 35th International Symposium on Computer Architecture and High Performance Computing (SBAC-PAD)}, páginas 68--77, 2023.
+    \end{itemize}
 
-\paragraph{Política híbrida} As estratégias LoR e LoW têm comportamentos distintos: LoR registra os dados durante a execução da época, enquanto LoW adia os registros para a fase de \textit{commit}. Nenhuma delas é a melhor em todas as situações: LoR tende a favorecer o desempenho, enquanto LoW reduz as escritas na memória.
+    \item \textbf{Política híbrida.} As estratégias LoR e LoW têm comportamentos distintos: LoR registra os dados durante a execução da época, enquanto LoW adia os registros para a fase de \textit{commit}. Nenhuma delas é a melhor em todas as situações: LoR tende a favorecer o desempenho, enquanto LoW reduz as escritas na memória.
 % [AUTHOR_INPUT: confirmar e detalhar o trade-off. No SBAC-PAD 2023, LoW manteve o desempenho do LoR; a vantagem de desempenho do LoR precisa ser sustentada pelos novos resultados.]
-Na última etapa, propusemos uma política híbrida que une as vantagens das duas estratégias. Um preditor de épocas (\textit{Epoch Predictor}) estima, a cada época, qual estratégia tende a ser mais vantajosa conforme a região de memória em execução e a aplica. Dessa forma, o DONUTS mantém o desempenho do LoR e a baixa taxa de escritas desnecessárias do LoW.
+    Na última etapa, propusemos uma política híbrida que une as vantagens das duas estratégias. Um preditor de épocas (\textit{Epoch Predictor}) estima, a cada época, qual estratégia tende a ser mais vantajosa conforme a região de memória em execução e a aplica. Dessa forma, o DONUTS mantém o desempenho do LoR e a baixa taxa de escritas desnecessárias do LoW
 % [DATA_NEEDED: resultados da política híbrida (desempenho, escritas de log e energia em relação a LoR, LoW e PiCL), a partir das planilhas do autor.]
 % [AUTHOR_INPUT: situação de publicação da política híbrida (em preparação, submetida ou publicada) e referência correspondente.]
+\end{enumerate}
 
 
 \section{Organização do Texto} \label{sec:Organizacao}
 
 Além desta introdução, esta tese está organizada em outros cinco capítulos.
 
-O \autoref{ch:Fundamentacao} apresenta os conceitos em que a tese se apoia: a hierarquia de memória e as políticas de substituição de cache, as memórias não voláteis e o seu uso como memória principal, o problema de \textit{crash consistency}, a ordenação da persistência e as técnicas de atualização e recuperação, o \textit{checkpointing} baseado em épocas e o \textit{Processing-in-Memory}.
+\begin{itemize}
 
-O \autoref{ch:TrabalhosRelacionados} analisa os mecanismos de \textit{crash consistency} propostos na literatura, com ênfase nos mecanismos transparentes ao software e nos que executam operações de recuperação no subsistema de memória, e posiciona o DONUTS em relação a eles.
+    \item O \autoref{ch:Fundamentacao} apresenta os conceitos em que a tese se apoia: a hierarquia de memória e as políticas de substituição de cache, as memórias não voláteis e o seu uso como memória principal, o problema de \textit{crash consistency}, a ordenação da persistência e as técnicas de atualização e recuperação, o \textit{checkpointing} baseado em épocas e o \textit{Processing-in-Memory}.
 
-O \autoref{ch:DONUTS} descreve a arquitetura DONUTS e sua implementação: a integração do \textit{checkpointing} à política de substituição da cache, a formação de épocas dinâmicas, o uso de PIM, as estratégias LoR e LoW e a política híbrida adaptativa.
+    \item O \autoref{ch:TrabalhosRelacionados} analisa os mecanismos de \textit{crash consistency} propostos na literatura, com ênfase nos mecanismos transparentes ao software e nos que executam operações de recuperação no subsistema de memória, e posiciona o DONUTS em relação a eles.
 
-O \autoref{ch:Evaluation} apresenta a metodologia e os parâmetros de avaliação e discute os resultados obtidos, comparando o DONUTS com outros mecanismos de \textit{crash consistency}.
+    \item O \autoref{ch:DONUTS} descreve a arquitetura DONUTS e sua implementação: a integração do \textit{checkpointing} à política de substituição da cache, a formação de épocas dinâmicas, o uso de PIM, as estratégias LoR e LoW e a política híbrida adaptativa.
 
-Por fim, o \autoref{ch:Conclusion} apresenta as conclusões da tese e as direções para trabalhos futuros.
+    \item O \autoref{ch:Evaluation} apresenta a metodologia e os parâmetros de avaliação e discute os resultados obtidos, comparando o DONUTS com outros mecanismos de \textit{crash consistency}.
+
+    \item Por fim, o \autoref{ch:Conclusion} apresenta as conclusões da tese e as direções para trabalhos futuros.
+
+\end{itemize}
