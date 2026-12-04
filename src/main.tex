@@ -1,201 +1,55 @@
-% Escolha: Portugues, Ingles ou Espanhol.
-% Para a versão final do texto, após a defesa, acrescente Final:
+% =============================================================================
+%  IDIOMA DA TESE
+%  Troque Portugues por Ingles para mudar todo o texto fixo do documento
+%  (Capítulo/Chapter, Figura/Figure, Sumário/Contents, hifenização etc.).
+%  Para a versão final, após a defesa, acrescente Final: [Ingles,Final]
+% =============================================================================
+\documentclass[Portugues]{ic-tese-v3}
 
-\documentclass[Ingles]{ic-tese-v3}
-%\documentclass[Ingles,Final]{ic-tese-v3}
-%\documentclass[Portugues]{ic-tese-v3}
-
-% Para acrescentar comentários ao PDF, descomente:
-\usepackage[
-    pdfauthor={Kleber Kruger},
-    pdftitle={DONUTS: An Efficient Method for Checkpointing in Non-Volatile Memory},
-    pdfkeywords={crash consistency, checkpointing, non-volatile memory, processing-in-memory, in-memory computing},
-    pdfproducer={Latex with hyperref},
-    pdfcreator={pdflatex},
-    hidelinks
-]{hyperref}
-
-\usepackage{graphicx}
-\usepackage{listings}
-\usepackage{subcaption}
-\usepackage{booktabs}
-\usepackage{longtable}
-\usepackage{pdflscape}
-\usepackage{array}
-\usepackage{newtx}
-\usepackage{tikz}
-\usepackage{xcolor}
-% Estilo das listagens de código C++ (cores do tema Light+ do VS Code)
-\definecolor{codekw}{HTML}{0000FF}
-\definecolor{codectl}{HTML}{AF00DB}
-\definecolor{codetype}{HTML}{267F99}
-\definecolor{codestr}{HTML}{A31515}
-\definecolor{codecmt}{HTML}{008000}
-\definecolor{codenum}{HTML}{237893}
-\lstdefinestyle{cppcolor}{
-    language=C++,
-    basicstyle=\ttfamily\scriptsize,
-    keywordstyle=\color{codekw},
-    morekeywords={nullptr},
-    deletekeywords={if,while,for,return,else,do,switch,case,break,continue},
-    keywordstyle=[2]\color{codectl},
-    morekeywords=[2]{if,while,for,return,else,do,switch,case,break,continue},
-    keywordstyle=[3]\color{codetype},
-    morekeywords=[3]{NVHeap,NVList,VPtr,NVPtr,List},
-    stringstyle=\color{codestr},
-    commentstyle=\color{codecmt},
-    numberstyle=\tiny\color{codenum},
-    columns=fullflexible,
-    keepspaces=true,
-    breaklines=true,
-    frame=none,
-    aboveskip=0pt,
-    xleftmargin=0pt,
-    numbers=left
-}
-\usetikzlibrary{arrows.meta,positioning,fit,decorations.pathreplacing,calc}
+\input{setup/packages}
 
 \begin{document}
 
-% Se este estilo for usado em outra unidade que não seja o IC, defina:
-%    \unidadept{Instituto/Escola/Faculdade}
-%    \unidadeen{Institute/School/Faculty}
-%    \sigla{UU}
-%    \programa{Programa de Pós-Graduação em sei l\'a}
-%    \cursopt{Ciência de sei l\'a}
-%    \cursoen{Not Idea Science}
-
-% Escolha entre autor ou autora:
-    \autor{Kleber Kruger}
-%    \autora{Nome da Autora}
-
-% Sempre deve haver um título em português:
-    \titulo{DONUTS: Um Eficiente Método de Checkpoint em Memórias Não Voláteis}
-
-% Se a língua for o inglês ou o espanhol defina:
-    \title{DONUTS: An Efficient Method for Checkpointing in Non-Volatile Memory}
-
-% Escolha entre orientador ou orientadora. Inclua os títulos acadêmicos:
-    \orientador{Prof. Dr. Rodolfo Azevedo}
-%    \orientadora{Profa. Dra. Nome da Orientadora}
-
-% Escolha entre coorientador ou coorientadora, se houver. Inclua os títulos acadêmicos:
-    \coorientador{Prof. Dr. Ricardo Pannain}
-%    \coorientadora{Profa. Dra. Eng. Lic. Nome da Co-Orientadora}
-
-% Escolha entre mestrado ou doutorado:
-%    \mestrado
-    \doutorado
-
-% Se houve cotutela, defina:
-%    \cotutela{Universidade Nova de Plutão}
-
-    \datadadefesa{08}{12}{2026}
-
-% Para a versão final defina:
-    \avaliadorA{Prof. Dr. Primeiro Avaliador}{Instituição do primeiro avaliador}
-    \avaliadorB{Profa. Dra. Segunda Avaliadora}{Instituição da segunda avaliadora}
-    \avaliadorC{Dr. Terceiro Avaliador}{Instituição do terceiro avaliador}
-    \avaliadorD{Prof. Dr. Quarto Avaliador}{Instituição do quarto avaliador}
-    \avaliadorE{Prof. Dr. Quinto Avaliador}{Instituição do quinto avaliador}
-    \avaliadorF{Prof. Dr. Sexto Avaliador}{Instituição do sexto avaliador}
-    \avaliadorG{Prof. Dr. Sétimo Avaliador}{Instituição do sétimo avaliador}
-    \avaliadorH{Prof. Dr. Oitavo Avaliador}{Instituição do oitavo avaliador}
-
-
-% Para incluir a ficha catalográfica em PDF na versão final, descomente e ajuste:
-%    \fichacatalografica{arquivo.pdf}
-
+\input{setup/metadata}
 
 % Esta linha deve ficar aqui:
-    \paginasiniciais
+\paginasiniciais
 
+% Se houver dedicatória, descomente (uma única página):
+%\prefacesection{~}
 
-% Se houver dedicatória, descomente:
-%    \prefacesection{~}
-% A dedicatória deve ocupar uma única página.
+\input{frontmatter/acknowledgements}
 
+% Se houver epígrafe, descomente (uma única página):
+%\begin{epigrafe}
+%    {\it A epígrafe.}
+%\end{epigrafe}
 
-% Agradecimentos ou Acknowledgements ou Agradecimientos:
-    \prefacesection{Agradecimentos}
-    Os agradecimentos devem ocupar uma única página.
-%\prefacesection{Acknowledgements}
-%\prefacesection{Agradecimientos}
+% Resumo (sempre em português) e abstract (sempre em inglês):
+\input{frontmatter/resumo}
+\input{frontmatter/abstract}
 
-
-% Se houver epígrafe, descomente:
-%    \begin{epigrafe}
-%        {\it A epígrafe deve ocupar uma única página.}
-%    \end{epigrafe}
-
-
-% Sempre deve haver um resumo em português:
-%    \begin{resumo}
-%        O resumo deve ter no máximo 500 palavras e deve ocupar uma única página.
-%    \end{resumo}
-
-% Sempre deve haver um abstract:
-%    \begin{abstract}
-%        A mesma regra do resumo aplica-se.
-%    \end{abstract}
-
-% Se houver um resumo em espanhol, descomente:
-%    \begin{resumen}
-%        A mesma regra do resumo aplica-se.
-%    \end{resumen}
-
-    \input{0_abstract/pt/resumo}
-    \input{0_abstract/abstract}
-
-
-% A lista de figuras é opcional:
-    \listoffigures
-
-% A lista de tabelas é opcional:
-    \listoftables
-
-% A lista de abreviações e siglas é opcional:
+\listoffigures
+\listoftables
 %\prefacesection{Lista de Abreviações e Siglas}
-
-% A lista de símbolos é opcional:
 %\prefacesection{Lista de Símbolos}
-
-
-% Quem usa o pacote nomencl pode incluir:
-%\renewcommand{\nomname}{Lista de Abreviações e Siglas}
-%\printnomenclature[3cm]
-
-
-% O sumário vem aqui:
-    \tableofcontents
-
+\tableofcontents
 
 % E esta linha deve ficar exatamente aqui:
-    \fimdaspaginasiniciais
+\fimdaspaginasiniciais
 
+\input{chapters/1-introduction}
+\input{chapters/2-background}
+\input{chapters/3-related-work}
+\input{chapters/4-donuts}
+\input{chapters/5-evaluation}
+\input{chapters/6-conclusion}
 
-% O corpo da dissertação ou tese começa aqui:
+\bibliographystyle{unsrt}
+\bibliography{references}
 
-
-%    \input{example/chapters}
-
-    \input{1_introduction/pt/introducao}
-%    \input{1_introduction/introduction}
-    \input{2_background/pt/fundamentacao}
-%    \input{2_background/background}
-    \input{3_related_work/pt/trabalhos_relacionados}
-    \input{4_donuts/pt/donuts}
-    \input{5_evaluation/pt/avaliacao}
-    \input{6_conclusion/pt/conclusao}
-
-
-% As referências:
-% Caso tenha usado o natbib, verifique o uso da linha abaixo para que as referências apareçam no sumário
-% \addcontentsline{toc}{chapter}{\bibname}
-    \bibliographystyle{unsrt}
-    \bibliography{ic-tese-v3}
-
-
-%    \input{example/appendices}
+% Exemplos do modelo do IC (capítulos e apêndices):
+%\input{example/chapters}
+%\input{example/appendices}
 
 \end{document}

@@ -25,7 +25,7 @@ As memórias não voláteis endereçáveis por byte, descritas na \autoref{sec:n
 
 \begin{figure}[htbp]
     \centering
-    \resizebox{\textwidth}{!}{\input{2_background/fig/organizacoes_hierarquia}}
+    \resizebox{\textwidth}{!}{\input{figures/background/hierarchy_organizations}}
     \caption[Organizações da hierarquia de memória com NVM]{Organizações da hierarquia de memória com NVM. Nas organizações (b) a (d), a memória secundária, em cinza claro, é opcional. Adaptada de Baldassin et al.~\cite[p.~152:5]{baldassin2021survey}.}
     \label{fig:organizacoeshierarquia}
 \end{figure}
@@ -46,7 +46,7 @@ Os processadores atuais acessam a memória principal por meio de uma hierarquia 
 
 \begin{figure}[htbp]
     \centering
-    \input{2_background/fig/hierarquia_caches}
+    \input{figures/background/cache_hierarchy}
     \caption[Hierarquia de caches de um processador multinúcleo]{Hierarquia de caches de um processador multinúcleo, com caches L1 e L2 privadas e LLC compartilhada. A linha tracejada delimita o chip do processador.}
     \label{fig:hierarquiacaches}
 \end{figure}
@@ -65,8 +65,8 @@ A política ótima, também conhecida como MIN ou política de Belady, remove o 
 
 \begin{figure}[htbp]
     \centering
-    \input{2_background/fig/substituicao_opt}\\[4pt]
-    \input{2_background/fig/substituicao_legenda}
+    \input{figures/background/replacement_opt}\\[4pt]
+    \input{figures/background/replacement_legend}
     \caption[Política ótima]{Política ótima aplicada a um conjunto de quatro vias com a sequência de acessos comum às figuras desta seção.}
     \label{fig:substituicaoopt}
 \end{figure}
@@ -77,8 +77,8 @@ A política FIFO (\textit{First-In, First-Out}) remove o bloco que está há mai
 
 \begin{figure}[htbp]
     \centering
-    \input{2_background/fig/substituicao_fifo}\\[4pt]
-    \input{2_background/fig/substituicao_legenda}
+    \input{figures/background/replacement_fifo}\\[4pt]
+    \input{figures/background/replacement_legend}
     \caption[Política FIFO]{Política FIFO aplicada a um conjunto de quatro vias com a sequência de acessos comum às figuras desta seção.}
     \label{fig:substituicaofifo}
 \end{figure}
@@ -89,8 +89,8 @@ A política LRU (\textit{Least Recently Used}) remove o bloco cujo último acess
 
 \begin{figure}[htbp]
     \centering
-    \input{2_background/fig/substituicao_lru}\\[4pt]
-    \input{2_background/fig/substituicao_legenda}
+    \input{figures/background/replacement_lru}\\[4pt]
+    \input{figures/background/replacement_legend}
     \caption[Política LRU]{Política LRU aplicada a um conjunto de quatro vias com a sequência de acessos comum às figuras desta seção.}
     \label{fig:substituicaolru}
 \end{figure}
@@ -101,7 +101,7 @@ As políticas pseudo-LRU aproximam o comportamento da LRU com menos estado. Na v
 
 \begin{figure}[htbp]
     \centering
-    \input{2_background/fig/substituicao_plru}
+    \input{figures/background/replacement_plru}
     \caption[Política pseudo-LRU em árvore]{Política pseudo-LRU em árvore em um conjunto de quatro vias, após os acessos A, B, C, D e A: (a) escolha da vítima na falha do acesso a E; (b) estado após a inserção de E. Cada bit indica a subárvore a ser seguida na busca pela vítima (0, esquerda; 1, direita).}
     \label{fig:substituicaoplru}
 \end{figure}
@@ -112,7 +112,7 @@ A LRU e suas aproximações inserem todo bloco novo na posição de uso mais rec
 
 \begin{figure}[htbp]
     \centering
-    \input{2_background/fig/substituicao_rrip}
+    \input{figures/background/replacement_rrip}
     \caption[Política SRRIP]{Política SRRIP com RRPV de 2 bits em um conjunto de quatro vias, após os acessos A, B, C, D e A. Os números à direita de cada bloco são os RRPVs.}
     \label{fig:substituicaorrip}
 \end{figure}
@@ -232,7 +232,7 @@ A \autoref{fig:logging} ilustra as três variantes do WAL, que se distinguem pel
 
 \begin{figure}[htbp]
     \centering
-    \resizebox{\textwidth}{!}{\input{2_background/fig/logging}}
+    \resizebox{\textwidth}{!}{\input{figures/background/logging}}
     \caption[Variantes do \textit{write-ahead logging}]{Variantes do \textit{write-ahead logging}. Os números indicam a ordem das escritas, e todas as transferências entre a cache e a NVM, inclusive as do \textit{log}, passam pelo controlador de memória. Adaptada de Kruger et al.~\cite{kruger2023logging}.}
     \label{fig:logging}
 \end{figure}
@@ -243,7 +243,7 @@ Nas técnicas de atualização fora do lugar, os novos valores são escritos em 
 
 \begin{figure}[htbp]
     \centering
-    \resizebox{\textwidth}{!}{\input{2_background/fig/outofplace}}
+    \resizebox{\textwidth}{!}{\input{figures/background/out_of_place}}
     \caption[Técnicas de atualização fora do lugar]{Técnicas de atualização fora do lugar, para uma atualização que modifica o bloco A. Os números indicam a ordem das operações. Em (a), a linha tracejada indica a raiz após a troca. Em (b), a seta tracejada indica o mapeamento anterior à atualização.}
     \label{fig:outofplace}
 \end{figure}
@@ -277,13 +277,13 @@ Alternar as fases de execução e de \textit{checkpointing} (\textit{commit} e p
     \centering
     \begin{subfigure}{\textwidth}
         \centering
-        \input{2_background/fig/epocas_alternadas}
+        \input{figures/background/alternating_epochs}
         \caption{Modelo de épocas alternadas}
         \label{fig:epocasalternadas}
     \end{subfigure}\\[12pt]
     \begin{subfigure}{\textwidth}
         \centering
-        \input{2_background/fig/epocas_sobrepostas}
+        \input{figures/background/overlapping_epochs}
         \caption{Modelo de épocas sobrepostas do ThyNVM}
         \label{fig:epocassobrepostas}
     \end{subfigure}
@@ -329,7 +329,7 @@ A \autoref{fig:pimlogging} ilustra o efeito de levar a lógica de \textit{loggin
 
 \begin{figure}[htbp]
     \centering
-    \resizebox{\textwidth}{!}{\input{2_background/fig/pimlogging}}
+    \resizebox{\textwidth}{!}{\input{figures/background/pim_logging}}
     \caption[\textit{Undo logging} pelo controlador de memória e via PIM]{\textit{Undo logging} de um bloco A removido da cache, executado pelo controlador de memória e via PIM. Os números indicam a ordem das operações. Valores antigos em laranja-claro e novos em laranja-escuro.}
     \label{fig:pimlogging}
 \end{figure}

@@ -1,0 +1,50 @@
+% Pacotes e configurações do preâmbulo (carregado antes de \begin{document}).
+
+\usepackage[
+    pdfauthor={Kleber Kruger},
+    pdftitle={DONUTS: An Efficient Method for Checkpointing in Non-Volatile Memory},
+    pdfkeywords={crash consistency, checkpointing, non-volatile memory, processing-in-memory, in-memory computing},
+    pdfproducer={Latex with hyperref},
+    pdfcreator={pdflatex},
+    hidelinks
+]{hyperref}
+
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{pdflscape}
+\usepackage{array}
+\usepackage{newtx}
+\usepackage{tikz}
+\usepackage{xcolor}
+% Estilo das listagens de código C++ (cores do tema Light+ do VS Code)
+\definecolor{codekw}{HTML}{0000FF}
+\definecolor{codectl}{HTML}{AF00DB}
+\definecolor{codetype}{HTML}{267F99}
+\definecolor{codestr}{HTML}{A31515}
+\definecolor{codecmt}{HTML}{008000}
+\definecolor{codenum}{HTML}{237893}
+\lstdefinestyle{cppcolor}{
+    language=C++,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codekw},
+    morekeywords={nullptr},
+    deletekeywords={if,while,for,return,else,do,switch,case,break,continue},
+    keywordstyle=[2]\color{codectl},
+    morekeywords=[2]{if,while,for,return,else,do,switch,case,break,continue},
+    keywordstyle=[3]\color{codetype},
+    morekeywords=[3]{NVHeap,NVList,VPtr,NVPtr,List},
+    stringstyle=\color{codestr},
+    commentstyle=\color{codecmt},
+    numberstyle=\tiny\color{codenum},
+    columns=fullflexible,
+    keepspaces=true,
+    breaklines=true,
+    frame=none,
+    aboveskip=0pt,
+    xleftmargin=0pt,
+    numbers=left
+}
+\usetikzlibrary{arrows.meta,positioning,fit,decorations.pathreplacing,calc}
