@@ -1,0 +1,268 @@
+\chapter{Trabalhos Relacionados} \label{ch:TrabalhosRelacionados}
+
+% Organização: os trabalhos são agrupados pela participação exigida do software, em ordem decrescente
+% (delimitação explícita -> compilador -> nenhuma), terminando nos concorrentes diretos.
+% Os trabalhos que levam operações de recuperação para o subsistema de memória formam um grupo à parte,
+% porque é nesse eixo que se situa a contribuição de PIM do DONUTS.
+% Cada trabalho aparece em uma única seção. Conceitos são remetidos ao Capítulo 2, não redefinidos.
+% Números de terceiros: sempre os relatados pelos próprios autores, com o respectivo baseline; não são comparáveis entre artigos.
+% Fontes: database/reports/Concorrentes diretos do DONUTS.md e database/reports/Estado da arte crash consistency NVM.md.
+
+Este capítulo analisa os mecanismos de \textit{crash consistency} para memória principal não volátil e posiciona o DONUTS em relação a eles. A \autoref{sec:criterios} define os critérios de comparação. As seções seguintes apresentam os trabalhos em ordem decrescente de participação exigida do software: mecanismos com delimitação explícita das atualizações atômicas (\autoref{sec:rwexplicita}), mecanismos transparentes ao programador que dependem de recompilação (\autoref{sec:rwcompilador}) e mecanismos completamente transparentes ao software, que constituem os concorrentes diretos do DONUTS (\autoref{sec:rwtransparentes}). A \autoref{sec:rwmemoria} reúne os trabalhos que executam operações de recuperação no subsistema de memória, eixo em que se situa o uso de PIM pelo DONUTS, e a \autoref{sec:rwadjacentes} registra trabalhos de áreas adjacentes. Por fim, a \autoref{sec:rwsintese} sintetiza a comparação e apresenta o posicionamento do DONUTS.
+
+
+%=====================================================================
+\section{Critérios de comparação} \label{sec:criterios}
+%=====================================================================
+
+Os trabalhos são comparados segundo os critérios abaixo, que derivam dos conceitos apresentados no \autoref{ch:Fundamentacao}.
+
+\begin{itemize}
+    \item \textbf{Participação do software.} Distinguem-se três níveis: \textit{delimitação explícita}, em que o programador delimita as atualizações atômicas por transações, anotações ou chamadas de biblioteca (\autoref{subsec:delimitacao}); \textit{transparência via compilador}, em que nenhuma anotação é exigida, mas a aplicação, as bibliotecas e o sistema operacional precisam ser recompilados; e \textit{transparência completa}, em que binários, bibliotecas e sistema operacional permanecem inalterados.
+    \item \textbf{Técnica de consistência e delimitação das épocas.} A técnica de atualização e recuperação empregada (\autoref{sec:tecnicas}) e, nos mecanismos baseados em épocas ou regiões, o critério que as encerra (\autoref{subsec:delimitacaoepocas}).
+    \item \textbf{Local da lógica de persistência.} O ponto da hierarquia em que o mecanismo é implementado: núcleo, caches, controlador de memória, módulo ou dispositivo de memória, ou o interior dos chips (\autoref{sec:pim}).
+    \item \textbf{Persistência fora do caminho crítico.} Se a aplicação precisa parar durante o \textit{commit} ou a persistência (\autoref{subsec:fasesepoca}).
+    \item \textbf{Tráfego e escritas adicionais.} O tráfego que o mecanismo acrescenta entre processador e memória e as escritas adicionais na NVM (\autoref{subsec:custostecnicas}).
+    \item \textbf{Domínio de persistência exigido.} Se o mecanismo depende de energia de reserva, como baterias ou capacitores, além do ADR (\autoref{subsec:dominiopersistencia}).
+\end{itemize}
+
+Os resultados numéricos citados neste capítulo são os relatados pelos autores de cada trabalho, com o respectivo \textit{baseline}. Como simuladores, cargas de trabalho, latências de NVM e \textit{baselines} diferem entre os artigos, esses números não são comparáveis entre si. Um mesmo mecanismo pode, inclusive, apresentar resultados diferentes conforme quem o avalia: o PPA, por exemplo, relata 2\% de \textit{overhead} em seu artigo original~\cite{zeng2023ppa} e 8,1\% na avaliação realizada pelos autores do LightWSP~\cite{zhou2024lightwsp}.
+
+
+%=====================================================================
+\section{Mecanismos com delimitação explícita} \label{sec:rwexplicita}
+%=====================================================================
+
+\subsection{Mecanismos em software} \label{subsec:rwsoftware}
+
+Os mecanismos em software oferecem bibliotecas, alocadores e construções transacionais sobre as quais o programador delimita as atualizações atômicas, e implementam a consistência com as técnicas da \autoref{sec:tecnicas}, impondo a ordem de persistência com instruções de gravação e barreiras (\autoref{subsec:dominiopersistencia}). Os primeiros trabalhos com memória persistente endereçável por byte exploraram \textit{shadow paging} em sistemas de arquivos~\cite{condit2009bpfs}, \textit{redo logging} em transações de memória persistente~\cite{volos2011mnemosyne} e objetos persistentes com transações~\cite{coburn2011nvheaps}. Trabalhos posteriores desacoplaram a execução da transação de sua persistência para retirar parte do custo do caminho crítico~\cite{liu2017dudetm}. Segundo o \textit{survey} de Baldassin et al., a maioria desses sistemas exige que o programador indique explicitamente os dados persistentes~\cite[p.~152:31]{baldassin2021survey}.
+
+Os trabalhos recentes dessa linha seguem em três direções. A primeira reduz o volume de \textit{log}: o CodePM substitui o \textit{log} por códigos de paridade~\cite{xu2025codepm}, e o ReCoW realiza \textit{copy-on-write} por remapeamento de endereços~\cite{wei2026recow}. A segunda obtém durabilidade a partir da memória transacional em hardware disponível comercialmente~\cite{barreto2026fur, du2025reconciling}. A terceira procura reduzir o esforço de anotação com apoio do compilador~\cite{soh2025ssapp} ou detectar erros de anotação por verificação formal~\cite{han2025robustness}. Essa última direção reforça a motivação para os mecanismos transparentes: os próprios autores desses trabalhos descrevem a anotação manual como trabalhosa e sujeita a erros~\cite{soh2025ssapp}.
+
+Há também mecanismos de \textit{checkpoint} periódico em software, que se aproximam conceitualmente do DONUTS por adotarem épocas. O ResPCT realiza \textit{checkpoints} periódicos de programas \textit{multithread} em memória persistente, mas exige que o programador posicione pontos de reinício no código~\cite{khorguani2022respct}. O Prosper combina rastreamento em hardware com cópia periódica, pelo sistema operacional, dos bytes modificados da pilha~\cite{kp2024prosper}, e o TreeSLS realiza \textit{checkpoints} de todo o estado de um sistema operacional baseado em micronúcleo~\cite{dong2025treesls}. Esses trabalhos mostram que épocas e \textit{checkpoints} são uma forma prática de obter persistência de todo o sistema, mas todos exigem software modificado.
+
+\subsection{Mecanismos assistidos por hardware} \label{subsec:rwhwassistido}
+
+Nos mecanismos assistidos por hardware (\textit{hardware-assisted logging}), o hardware gera, ordena ou descarta os registros de recuperação, mas o programador continua delimitando as transações~\cite[p.~152:23]{baldassin2021survey}. O ATOM distribui um gerenciador de \textit{undo log} entre a cache L1 e o controlador de memória e retira do caminho crítico a ordenação entre o \textit{log} e os dados~\cite{joshi2017atom}. O Proteus introduz instruções para criar e gravar registros de \textit{log} e descarta, na WPQ, os registros que se tornam desnecessários antes de chegar à NVM~\cite{shin2017proteus}. O Kiln emprega uma LLC não volátil como área de preparação das transações~\cite{zhao2013kiln}, e o LAD acumula as atualizações de cada transação em \textit{buffers} persistentes no controlador de memória, dispensando o \textit{log}~\cite{gupta2019lad}.
+
+O HOOP merece nota porque se apresenta como transparente ao software de sistema. O mecanismo realiza atualizações fora do lugar no controlador de memória, com coleta de lixo periódica, mas sua interface exige que o programador delimite as regiões atômicas com as instruções \texttt{Tx\_begin} e \texttt{Tx\_end}~\cite[p.~587]{cai2020hoop}. Nesta tese, o HOOP é classificado, portanto, como mecanismo assistido por hardware com delimitação explícita, o que é coerente com a classificação do \textit{survey} de Baldassin et al.~\cite[p.~152:23]{baldassin2021survey}.
+% Nota ao autor: esta classificação corrige a Tab. III do SBAC-PAD 2023, que marca o HOOP como transparente, e o texto do CCPE e do SBAC-PAD, que o citam nas duas listas.
+
+Entre os trabalhos recentes, o Silo gera \textit{logs} de \textit{undo} e \textit{redo} em um \textit{buffer} com bateria no controlador de memória e evita gravá-los na NVM no caso comum; seus autores relatam redução de 76,5\% nas escritas em relação ao estado da arte~\cite{zhang2023silo}. O Hercules usa a própria cache, coberta por eADR, como \textit{redo log}, e mostra que o eADR, por si só, não garante atomicidade~\cite{ye2024hercules}. O LOAD também parte de um domínio de persistência que inclui as caches~\cite{zhou2022load}, e o ASAP mantém informações de recuperação nos controladores de memória para desfazer escritas especulativas~\cite{yadalam2022asap}. Todos esses mecanismos reduzem o custo das transações, mas mantêm a necessidade de delimitação explícita e, com ela, a classe de erros discutida na \autoref{subsec:delimitacao}.
+
+
+%=====================================================================
+\section{Mecanismos transparentes via compilador} \label{sec:rwcompilador}
+%=====================================================================
+
+Uma linha de pesquisa recente, desenvolvida por um mesmo grupo, obtém persistência de todo o sistema sem anotações manuais, mas com o apoio de um compilador que particiona todo o software, inclusive o \textit{kernel} do sistema operacional, em regiões curtas e insere \textit{checkpoints} dos registradores. O hardware persiste as escritas de cada região, de modo que, após uma falha, a execução é retomada a partir do início da região interrompida. Os três trabalhos dessa linha tratam apenas de falhas de energia e dependem de estruturas com energia de reserva.
+
+\paragraph{Capri} O Capri limita cada região a um número máximo de escritas, 256 por padrão, e envia cada escrita, com o valor antigo e o novo da linha de 64 bytes, a \textit{buffers} não voláteis ao lado da L1 e no controlador de memória, implementados com SRAM alimentada por bateria~\cite{jeong2022capri}. A aplicação e o \textit{kernel} precisam ser recompilados. Seus autores relatam \textit{overhead} médio de 5,1\% com 256 escritas por região, em relação à execução sem persistência. Nos trabalhos seguintes do mesmo grupo, com um caminho de persistência de 4~GB/s, o \textit{overhead} medido para o Capri sobe para 26\%~\cite{zeng2023ppa} e 50,5\%~\cite{zhou2024lightwsp}, e a amplificação de escrita na NVM é estimada em 8 vezes~\cite{zeng2024cwsp}.
+
+\paragraph{cWSP} O cWSP particiona o software em regiões idempotentes, isto é, sem antidependências de memória, com cerca de 38 instruções em média, e envia cada escrita confirmada, em 8 bytes, até a WPQ do controlador de memória por um caminho de escrita direta~\cite{zeng2024cwsp}. Com vários controladores de memória, as regiões seguintes são persistidas de forma especulativa, e cada controlador mantém um \textit{undo log} em hardware para desfazê-las. A WPQ é alimentada por bateria, e os autores assumem energia de reserva suficiente para concluir cada par de gravação de \textit{log} e de dado. O cWSP exige recompilar toda a pilha de software, assume programas livres de condições de corrida (\textit{data-race-free}) e relata \textit{overhead} médio de 6\% sobre a execução sem persistência. Seus autores reconhecem que não realizaram testes de recuperação após falha de energia em nível de sistema~\cite{zeng2024cwsp}.
+
+\paragraph{LightWSP} O LightWSP limita cada região à metade da capacidade da WPQ e usa a própria WPQ, alimentada por bateria, como \textit{buffer} de \textit{redo}: as escritas da região são retidas na fila e gravadas na NVM somente ao final da região~\cite{zhou2024lightwsp}. O custo em hardware é praticamente nulo, mas a aplicação e o \textit{kernel} precisam ser recompilados, e o número de instruções executadas cresce 7,03\% em média. Seus autores relatam \textit{overhead} de 9,0\% e declaram como limitações o crescimento do \textit{overhead} com o número de \textit{threads}, devido à contenção na WPQ compartilhada, e o tratamento de operações de entrada e saída irrevogáveis, que consideram um problema em aberto.
+
+\paragraph{Comparação com o DONUTS} Esses mecanismos têm uma vantagem clara sobre os baseados em épocas: em uma falha, perdem no máximo uma região de dezenas a centenas de instruções. Em troca, persistem praticamente cada escrita da aplicação por um caminho dedicado e dependem de energia de reserva. Como as linhas sujas são descartadas da LLC, escritas repetidas ao mesmo endereço em regiões diferentes chegam à NVM várias vezes, enquanto o DONUTS grava cada linha modificada uma única vez por época. Nenhum dos três trabalhos reporta o número de escritas na NVM, de modo que essa diferença, inferida a partir dos mecanismos, ainda não foi medida. A diferença principal, contudo, é de interface: o DONUTS não exige recompilação da aplicação nem do sistema operacional.
+
+
+%=====================================================================
+\section{Mecanismos completamente transparentes} \label{sec:rwtransparentes}
+%=====================================================================
+
+Esta seção analisa os mecanismos que, como o DONUTS, não exigem anotações nem recompilação: os concorrentes diretos desta tese. Os cinco primeiros formam a linha clássica de \textit{checkpointing} por épocas em hardware; os três últimos são trabalhos recentes, um deles da mesma linha e dois oriundos da linha de persistência de todo o sistema apresentada na seção anterior. Para cada trabalho, são descritos o princípio de funcionamento, o critério de delimitação das épocas, o local da lógica, o tráfego adicional e os resultados relatados, seguidos de suas limitações e das diferenças em relação ao DONUTS.
+
+\subsection{ThyNVM} \label{subsec:thynvm}
+
+O ThyNVM propõe um mecanismo de \textit{crash consistency} transparente ao software para sistemas com memória persistente~\cite{ren2015thynvm}. Ele opera em um sistema híbrido, com DRAM e NVM, e combina dois esquemas de \textit{checkpoint} que se adaptam à localidade espacial dos acessos: remapeamento de blocos, na granularidade da linha de cache, e gravação de páginas, com a cópia de trabalho mantida em DRAM. O mecanismo mantém três versões dos dados, a da época em execução, a do último \textit{checkpoint} e a do penúltimo, de modo que uma falha durante a gravação de um \textit{checkpoint} ainda pode ser recuperada a partir do anterior. A execução de uma época se sobrepõe à persistência da anterior.
+
+A duração das épocas é limitada a 10~ms, mas uma época termina antecipadamente quando as tabelas de tradução de blocos e de páginas, mantidas no controlador de memória, transbordam. Essas tabelas ocupam cerca de 37~KB e são consultadas a cada acesso. Ao fim da execução de cada época, o processador para para gravar registradores, \textit{buffers} de escrita e linhas sujas. Avaliado com um núcleo e oito aplicações do SPEC CPU2006, o ThyNVM apresenta desempenho a 4,9\% de um sistema ideal composto apenas de DRAM, e seus autores reconhecem que ele gera mais tráfego de escrita na NVM que o melhor esquema de \textit{checkpoint} tradicional para cada carga.
+
+\paragraph{Diferenças em relação ao DONUTS} O DONUTS dispensa a DRAM e as tabelas de tradução, pois mantém os dados em seus endereços originais e protege a versão anterior com \textit{undo logging}. Também não para o processador no \textit{commit}: as linhas sujas permanecem na cache, e a persistência ocorre em segundo plano. O ThyNVM, por sua vez, não exige modificações no módulo de memória nem no protocolo DDR e documenta explicitamente a proteção contra falhas durante a gravação do \textit{checkpoint}, por meio do penúltimo \textit{checkpoint}.
+% [AUTHOR_INPUT: descrever no Capítulo 4 o mecanismo do DONUTS equivalente ao penúltimo checkpoint do ThyNVM, isto é, como o sistema se recupera de uma falha durante a fase de persistência.]
+
+\subsection{PiCL} \label{subsec:picl}
+
+O PiCL realiza \textit{undo logging} de múltiplas versões dirigido pela cache~\cite{nguyen2018picl}. Cada linha de cache recebe um identificador da época em que foi modificada pela última vez. Quando uma escrita atinge uma linha modificada em uma época anterior, o valor antigo é copiado para um \textit{buffer} de \textit{undo} no chip, de 32 entradas, que é gravado sequencialmente na NVM. Uma varredura assíncrona da cache persiste as linhas das épocas antigas com um atraso configurável de algumas épocas, de modo que a persistência fica fora do caminho crítico e nenhuma época exige parar o processador. A lógica fica nos controladores das caches L2 e LLC, e o salvamento do contexto dos núcleos é delegado a uma rotina do sistema operacional disparada periodicamente por interrupção, que seus autores consideram um componente necessário a todo mecanismo de \textit{checkpoint} por épocas.
+
+As épocas têm duração fixa de 30 milhões de instruções, sincronizada globalmente entre os núcleos. Seus autores relatam \textit{overhead} inferior a 1\%, em comparação com reduções de desempenho de 1,5 a 5 vezes de trabalhos anteriores, em simulação de um núcleo em ordem e de cargas multiprograma, e apresentam um protótipo sintetizado em FPGA com custo de área medido. Os registros de \textit{undo}, porém, trafegam pelo barramento até a NVM, e, segundo os autores do NVOverlay, o PiCL grava de 1,4 a 1,9 vezes mais dados que o seu mecanismo~\cite{wang2021nvoverlay}.
+
+\paragraph{Diferenças em relação ao DONUTS} O PiCL é o concorrente mais próximo em arquitetura: ambos usam \textit{undo logging}, dispensam DRAM, adotam épocas globais e persistem os dados de forma assíncrona. Por isso, foi usado como \textit{baseline} em todos os artigos do DONUTS. As diferenças estão em três pontos. O DONUTS realiza o \textit{logging} dentro dos chips de memória, de modo que os registros de \textit{log} não trafegam pelo barramento; delimita as épocas pela ocupação de linhas sujas na cache, e não por um número fixo de instruções; e, com a política LRU-R, retém as linhas sujas na cache até o \textit{commit}, o que reduz as escritas na NVM durante a época. O PiCL, em contrapartida, tem a seu favor um protótipo em FPGA e não exige modificações na memória. Os resultados do PiCL obtidos na reimplementação usada nesta tese diferem dos relatados no artigo original; as diferenças de configuração que explicam essa discrepância são descritas no \autoref{ch:Evaluation}.
+% [AUTHOR_INPUT: o PiCL original relata <1% de overhead (simulador PRIME, núcleo em ordem); a reimplementação no Sniper mede 5,65% (CCPE) e 4,6% (SBAC-PAD). Documentar no capítulo de avaliação as diferenças de simulador, núcleo, latências de NVM e tamanho de época, e confirmar que os parâmetros (32 entradas de undo, acs-gap = 3, épocas de 30M instruções) seguem o artigo original.]
+
+\subsection{NICO} \label{subsec:nico}
+
+O NICO mantém as novas versões dos dados em um \textit{buffer} de persistência não volátil, alimentado diretamente pelo núcleo: cada escrita é enviada simultaneamente à cache L1 e ao \textit{buffer}, por um caminho que contorna a hierarquia de cache~\cite{wei2019nico}. Uma cache de vítimas volátil recebe as linhas removidas da LLC. Após o \textit{checkpoint}, os dados são atualizados na NVM em seus endereços originais, e as escritas ao mesmo endereço são combinadas no \textit{buffer}. As épocas têm duração de 10~ms, mas um \textit{checkpoint} é iniciado antecipadamente quando todas as entradas do \textit{buffer} estão ocupadas. No início de cada \textit{checkpoint}, o processador para para salvar seu estado, mas a cópia do \textit{buffer} para a NVM ocorre em segundo plano, e seus autores relatam que a fração do tempo gasta em \textit{checkpoint} fica abaixo de 0,9\%. Avaliado com oito \textit{threads}, o NICO apresenta aceleração de 2,04 vezes sobre os trabalhos anteriores.
+
+\paragraph{Diferenças em relação ao DONUTS} No NICO, o tráfego de persistência é proporcional ao número de escritas da aplicação, pois cada escrita percorre o caminho adicional até o \textit{buffer}. No DONUTS, a persistência ocorre apenas no \textit{commit} ou na remoção de linhas, sem um caminho adicional a partir do núcleo e sem parar o processador. Ambos encerram épocas antecipadamente por um evento de hardware, mas no NICO o evento é a saturação de uma estrutura dedicada, enquanto no DONUTS é a ocupação de linhas sujas da própria cache. O NICO, por sua vez, foi avaliado com cargas \textit{multithread} desde o artigo original.
+
+\subsection{Dual-Page Checkpointing} \label{subsec:dualpage}
+
+O Dual-Page Checkpointing aplica \textit{shadow paging} no controlador de memória: cada página lógica modificada é associada a duas páginas físicas, que alternam entre os papéis de versão de trabalho e de versão do último \textit{checkpoint}, com bits de estado por linha~\cite{wu2019dualpage}. Uma camada de DRAM, de 256~MB na avaliação, atua como cache da NVM. As épocas têm duração fixa, de 30 milhões de ciclos na avaliação, e a aplicação é suspensa durante cada \textit{checkpoint}. Avaliado com quatro núcleos, inclusive com cargas transacionais, o mecanismo apresenta \textit{overhead} de 14\% em relação a um sistema sem persistência, e seus autores relatam que o ThyNVM é 1,18 vez mais lento e grava 1,40 vez mais dados na NVM que o Dual-Page.
+
+\paragraph{Diferenças em relação ao DONUTS} O Dual-Page é o único mecanismo transparente clássico que suspende toda a execução durante o \textit{checkpoint}, o que contrasta com a persistência em segundo plano do DONUTS. O DONUTS também dispensa a DRAM e as tabelas de mapeamento de páginas. O Dual-Page, por outro lado, mede o desgaste da NVM e avalia cargas transacionais, aspectos que os artigos do DONUTS não abordam.
+
+\subsection{NVOverlay} \label{subsec:nvoverlay}
+
+O NVOverlay captura instantâneos (\textit{snapshots}) de todo o espaço de endereçamento de um processo na NVM, a taxas de centenas por segundo~\cite{wang2021nvoverlay}. Seu objetivo é mais amplo que a recuperação após falhas: os instantâneos também servem a depuração e cópias de segurança. O mecanismo tem duas partes. Na primeira, cada linha de cache recebe um identificador de versão, e extensões ao protocolo de coerência separam as versões entre domínios; na segunda, um controlador de memória dedicado mantém múltiplas versões por meio de sobreposições de páginas (\textit{page overlays}), com tabelas de mapeamento voláteis em DRAM e uma tabela mestre persistente. Cada domínio avança sua época após um número fixo de escritas, um milhão na avaliação, ou quando um evento de coerência o exige, situação em que os núcleos do domínio param. Seus autores relatam redução de 29\% a 47\% na amplificação de escrita em relação ao \textit{logging}, em simulação com 16 núcleos e um \textit{buffer} de DRAM capaz de conter todo o conjunto de trabalho.
+
+\paragraph{Diferenças em relação ao DONUTS} O NVOverlay oferece múltiplas versões, funcionalidade que o DONUTS não pretende oferecer, e escala para vários domínios de coerência. Em contrapartida, depende de DRAM para suas estruturas de mapeamento e de um controlador de memória dedicado, enquanto o DONUTS mantém um único \textit{log} por época, sem DRAM. Na avaliação \textit{multi-core} do DONUTS, o NVOverlay apresentou volumes de \textit{log} elevados em algumas cargas~\cite{kruger2023logging}.
+
+\subsection{JASS} \label{subsec:jass}
+
+O JASS realiza \textit{checkpoints} incrementais de todo o sistema, inclusive do sistema operacional, em intervalos de milissegundos, e tem como foco a amplificação de escrita na NVM para uma latência de \textit{checkpoint} e um tamanho de época desejados~\cite{singh2023jass}. O mecanismo coordena os \textit{checkpoints} entre os núcleos com uma variante do algoritmo de Chandy--Lamport sobre a rede em chip, marca cada linha de cache com um bit de \textit{snapshot}, emprega varredores (\textit{scrubbers}) de cache e de DRAM e usa um preditor de localidade com controle em malha fechada para persistir antecipadamente as páginas da época corrente. As épocas são iniciadas por temporizador, antes de chamadas de sistema e de operações de entrada e saída, ou por mensagem remota, e seu tamanho é configurado por uma instrução privilegiada. Avaliado com oito núcleos, o JASS apresenta amplificação de escrita de 35\% a 96\% menor que a do concorrente mais próximo e aceleração de 19,4\% sobre o NVOverlay. Seus autores declaram que a recuperação, por cópia de páginas, é simples, mas demorada.
+
+\paragraph{Diferenças em relação ao DONUTS} O JASS é, até onde foi possível verificar, o único artigo de outros autores que cita o DONUTS. Seus autores observam que o DONUTS, ao contrário do JASS, modifica a memória e o protocolo de transferência~\cite{singh2023jass}. A observação é correta e corresponde a um custo de projeto assumido nesta tese, embora o próprio JASS também modifique as caches, a rede em chip e o controlador de memória. O JASS tem a seu favor a latência de \textit{checkpoint} ajustável e a coordenação distribuída dos \textit{checkpoints}. O DONUTS dispensa a camada de DRAM, os varredores e a coordenação pela rede em chip, e delimita as épocas pela ocupação da cache, e não por temporizador.
+
+\subsection{PPA} \label{subsec:ppa}
+
+O PPA (\textit{Persistent Processor Architecture}) obtém persistência de todo o sistema sem recompilação, com modificações restritas ao núcleo~\cite{zeng2023ppa}. Os registradores físicos que contêm operandos de escritas já confirmadas não são liberados enquanto essas escritas não chegam à NVM. Uma região termina quando o banco de registradores físicos se esgota: o PPA então insere uma barreira de persistência e libera os registradores depois que todas as escritas da região estão persistidas. Cada escrita dispara a gravação assíncrona da linha correspondente diretamente para a NVM, e cerca de 34\% das escritas são combinadas. Não há \textit{log}: na recuperação, as escritas pendentes são reexecutadas a partir de uma fila persistida, e a execução prossegue a partir do último ponto confirmado. O estado do núcleo necessário a essa recuperação é gravado no momento da falha com a energia de um capacitor de 21,7~$\mu$J. O PPA assume programas livres de condições de corrida e relata \textit{overhead} médio de 2\% sobre a execução sem persistência, com oito núcleos. Seus autores declaram como limitação o tratamento de operações de entrada e saída irrevogáveis, e os autores do LightWSP observam que a modificação do estágio de renomeação aumenta o caminho crítico do \textit{pipeline}~\cite{zhou2024lightwsp}.
+
+\paragraph{Diferenças em relação ao DONUTS} O PPA é o concorrente mais forte no espaço de projeto do DONUTS: é completamente transparente, foi avaliado em \textit{multi-core} e perde, em uma falha, apenas algumas centenas de instruções. Sua fronteira de região também é dinâmica e determinada por um evento de hardware. O DONUTS se diferencia por não modificar o \textit{pipeline} do núcleo e por persistir os dados uma vez por época, e não a cada escrita, o que favorece cargas com localidade de escrita. Essa vantagem decorre dos mecanismos, mas não foi medida, pois o PPA não reporta o número de escritas na NVM.
+
+\subsection{ANCHOR} \label{subsec:anchor}
+
+O ANCHOR, do mesmo grupo do PPA, propõe uma hierarquia de memória baseada em CXL que obtém persistência e resiliência a erros sem recompilação e sem modificar os núcleos~\cite{zhou2026anchor}. Cada escrita confirmada é enviada à L1 e, em paralelo, a um SSD conectado por CXL, passando por um \textit{buffer} de combinação de escritas em STT-RAM. A cópia mantida no SSD também serve para corrigir erros detectados nas caches e na DRAM. Seus autores relatam \textit{overhead} médio de 4,36\% em 42 cargas de trabalho.
+% [VERIFY: descrição baseada apenas no resumo; o texto completo (ACM, CC-BY) não pôde ser obtido nesta revisão. Conferir delimitação das regiões, atomicidade, domínio de persistência e baseline dos 4,36% antes do depósito.]
+
+\paragraph{Diferenças em relação ao DONUTS} O ANCHOR acrescenta um nível à hierarquia de memória e envia todas as escritas a ele, enquanto o DONUTS persiste os dados por época, com \textit{undo logging} dentro dos chips. O ANCHOR oferece resiliência a erros de memória, funcionalidade fora do escopo do DONUTS.
+
+
+%=====================================================================
+\section{Operações de recuperação no subsistema de memória} \label{sec:rwmemoria}
+%=====================================================================
+
+Um conjunto de trabalhos leva operações de \textit{logging}, \textit{checkpoint} ou versionamento para fora do processador, em diferentes pontos do subsistema de memória (\autoref{sec:pim}). Esses trabalhos são o termo de comparação para a contribuição do DONUTS no uso de PIM e são apresentados em ordem cronológica.
+
+\paragraph{ReVive} O ReVive realiza \textit{checkpoint}, \textit{logging} e proteção por paridade distribuída na memória de multiprocessadores com memória compartilhada, com modificações restritas aos controladores de diretório~\cite{prvulovic2002revive}. O mecanismo trata da recuperação de falhas em sistemas com DRAM, não de memória persistente, mas é o precedente clássico de \textit{logging} transparente realizado no lado da memória. Junto com o SafetyNet~\cite{sorin2002safetynet}, estabeleceu o \textit{checkpoint} global em hardware discutido na \autoref{sec:epocas}.
+
+\paragraph{PAX} O PAX propõe um acelerador coerente com a cache, conectado por CXL, que intercepta as solicitações de linhas da CPU para a região persistente~\cite{bhardwaj2022pax}. Quando a CPU solicita uma linha para escrita, o acelerador lê o valor antigo da memória persistente e o registra em um \textit{undo log} organizado em épocas, de forma assíncrona. A durabilidade, porém, é garantida apenas quando a aplicação chama a função \texttt{persist()} de uma biblioteca própria, que encerra a época, e, em programas \textit{multithread}, essa chamada só pode ocorrer quando nenhuma \textit{thread} está modificando a estrutura de dados. O trabalho não apresenta implementação em hardware, apenas estimativas de desempenho.
+
+\paragraph{\textit{In-PM Hybrid Logging}} O \textit{In-PM Hybrid Logging} estende o controlador do módulo Optane para realizar \textit{undo logging} dentro do módulo e usa a WPQ persistente como \textit{redo log}, sem tráfego adicional no barramento~\cite{dong2022inpm}. Seus autores relatam vazão 59,1\% maior que a do mecanismo de \textit{logging} do estado da arte usado como comparação. O objetivo declarado é a durabilidade atômica de transações.
+% [VERIFY: descrição baseada apenas no resumo. Confirmar no texto completo se o mecanismo exige transações delimitadas pelo programador (classificação provável: delimitação explícita) e onde exatamente ocorre a cópia de undo.]
+
+\paragraph{NearPM} O NearPM integra unidades de processamento próximo aos dados ao dispositivo de memória persistente e oferece primitivas de \textit{undo logging}, \textit{checkpoint} e \textit{shadow paging} executadas nessas unidades~\cite{seneviratne2023nearpm}. A cópia dos valores antigos é feita dentro do dispositivo, de modo que apenas comandos e dados novos atravessam a interconexão. As primitivas, contudo, são acionadas por uma interface de programação integrada à biblioteca PMDK, e a coerência entre a CPU e o dispositivo é gerenciada pelo software. Avaliado em um protótipo com FPGA, o NearPM apresenta aceleração de 1,22 a 1,35 vez ponta a ponta sobre a execução apenas na CPU.
+
+\paragraph{\textit{In-Memory Versioning}} O \textit{In-Memory Versioning} (IMV) mantém versões dos dados, na granularidade da linha de cache, em um controlador dentro do módulo de memória, sem modificar o processador~\cite{roberts2023imv}. O contexto é o \textit{checkpoint} e reinício de aplicações de alto desempenho, e seus autores relatam desempenho de \textit{checkpoint} até 20 vezes maior e economia de energia de até 70 vezes em relação ao \textit{copy-on-write} de páginas.
+% [VERIFY: descrição baseada apenas no resumo. Confirmar quem dispara o commit e o rollback (provavelmente o runtime de checkpoint ou o sistema operacional) e a data de publicação.]
+
+\paragraph{Fanmem} O Fanmem integra uma unidade de processamento ao \textit{switch} CXL de sistemas com memória desagregada e transfere para ela as operações de persistência dos \textit{logs} de transações~\cite{chen2026fanmem}. O modelo de falhas inclui falhas de servidores de computação e da interconexão, e a interface continua transacional. Seus autores relatam desempenho médio 1,2 e 1,7 vez maior que o estado da arte em duas arquiteturas desagregadas. Na mesma linha, outros trabalhos implementam transações em controladores CXL~\cite{giles2024tcxl, giles2025htcxl}.
+
+\paragraph{Diferenças em relação ao DONUTS} Esses trabalhos mostram que levar operações de recuperação para o subsistema de memória não é, por si só, uma ideia nova, e que evitar o tráfego de \textit{log} no barramento também não é exclusividade do DONUTS. O que os distingue do DONUTS são três aspectos. Primeiro, a interface: com exceção do ReVive, voltado a outro problema, todos exigem transações, chamadas de biblioteca ou ação do software para delimitar as atualizações ou disparar a persistência. Segundo, o local da lógica: um controlador de diretório, um acelerador ou dispositivo separado, o controlador do módulo ou um \textit{switch}, e não o interior dos chips de memória. Terceiro, a integração com a cache: nenhum deles delimita as épocas por eventos da hierarquia de cache. O NearPM, por outro lado, vai além do DONUTS ao contar com um protótipo em FPGA, ordenar a persistência entre vários dispositivos e oferecer também \textit{shadow paging}.
+
+
+%=====================================================================
+\section{Trabalhos adjacentes} \label{sec:rwadjacentes}
+%=====================================================================
+
+Alguns trabalhos tratam de problemas próximos, com técnicas semelhantes às discutidas neste capítulo, mas sem disputar o mesmo espaço de projeto.
+
+\paragraph{Memória persistente segura} Os trabalhos de memória persistente segura garantem a atomicidade entre os dados e seus metadados de segurança, como contadores de criptografia e árvores de integridade~\cite{han2023thoth, freij2023secpb, huang2024pirespm, wei2025cover}. O problema tratado é a consistência desses metadados, não a das estruturas da aplicação.
+
+\paragraph{Computação intermitente} Os sistemas alimentados por coleta de energia usam NVM como memória principal e precisam preservar o progresso da execução a cada interrupção de energia. As técnicas empregadas incluem regiões definidas pelo compilador com \textit{buffers} de \textit{redo}~\cite{zhou2023sweepcache} e a limitação do número de linhas sujas na cache, para que possam ser gravadas com a energia restante no momento da falha~\cite{choi2023wlcache}, além da redução das escritas na NVM~\cite{mohapatra2025nacho}. Esses trabalhos empregam princípios próximos aos do DONUTS, mas em sistemas de núcleo único e, em geral, com apoio do compilador.
+
+\paragraph{Outros modelos de falha e de interface} O LightPC converte o estado de execução em persistente no momento da falha, com memória persistente no lugar da DRAM e um sistema operacional modificado~\cite{lee2022lightpc}. O pWSP executa o sistema operacional e as aplicações inteiramente em memória não volátil e trata também o estado dos dispositivos externos~\cite{nguyen2025pwsp}. Em memória desagregada por CXL, trabalhos recentes tratam falhas parciais de processadores e nós, como o DIKTAMO, que replica cada escrita coerente para unidades de \textit{logging} em outros nós~\cite{psistakis2026diktamo}. Esse modelo de falhas está fora do escopo desta tese.
+% PREPRINT: DIKTAMO (arXiv 2602.08271); os autores declaram aceitação no MICRO 2026, mas o DOI não foi encontrado. Atualizar a referência quando os anais forem publicados.
+
+
+%=====================================================================
+\section{Síntese e posicionamento do DONUTS} \label{sec:rwsintese}
+%=====================================================================
+
+A \autoref{tab:comparacaogeral} resume as características dos principais trabalhos discutidos neste capítulo, e a \autoref{tab:concorrentesdiretos} destaca, para cada concorrente, os aspectos em que ele se sobressai e aqueles em que o DONUTS se diferencia. A análise permite três observações.
+
+\paragraph{Duas linhas de mecanismos transparentes} Os mecanismos que não exigem modificações no software seguem duas linhas que evoluíram de forma independente. A linha de \textit{checkpointing} por épocas, que inclui ThyNVM, PiCL, NICO, Dual-Page, NVOverlay, JASS e o DONUTS, aceita perder as épocas ainda não persistidas em troca de gravar cada linha modificada uma vez por época e de dispensar energia de reserva para as caches. A linha de persistência de todo o sistema, que inclui Capri, PPA, cWSP, LightWSP e ANCHOR, persiste praticamente cada escrita e depende de baterias ou capacitores, em troca de perder apenas algumas dezenas ou centenas de instruções. Os trabalhos da segunda linha não citam o NVOverlay nem o DONUTS, e as duas linhas não medem as mesmas métricas: a segunda não reporta escritas na NVM, e a primeira raramente discute energia de reserva. Uma comparação quantitativa entre elas ainda não foi realizada na literatura.
+
+\paragraph{Delimitação das épocas} Entre os mecanismos transparentes, as épocas têm duração nominal fixa, medida em tempo (ThyNVM, NICO), instruções (PiCL), ciclos (Dual-Page) ou escritas (NVOverlay). O encerramento antecipado ocorre por transbordamento de estruturas de metadados dedicadas (ThyNVM, NICO), por eventos de coerência (NVOverlay) ou, no caso do PPA, pelo esgotamento do banco de registradores. Encerrar épocas dinamicamente, portanto, não é exclusividade do DONUTS. No DONUTS, até onde sabemos de forma inédita entre os mecanismos de \textit{checkpointing} para memória principal não volátil, o critério principal de encerramento da época é a ocupação de linhas sujas na cache, medida por conjunto associativo e pela capacidade total e acoplada à política de substituição LRU-R, que preserva as linhas modificadas até que o limiar seja atingido. O \textit{timeout} atua apenas como limite superior da duração da época.
+
+\paragraph{\textit{Logging} dentro dos chips de memória} A ideia de executar operações de recuperação no subsistema de memória tem precedentes e trabalhos contemporâneos (\autoref{sec:rwmemoria}), situados em outros pontos da hierarquia e, em geral, com interfaces explícitas. Até onde sabemos, o DONUTS é o primeiro mecanismo de \textit{checkpointing} para memória principal não volátil, transparente ao software, a realizar as operações de \textit{undo logging} dentro dos próprios chips de memória, por meio de PIM: bancos de \textit{log} são acrescentados a cada chip e acionados por comandos DDR estendidos, de modo que os dados de \textit{log} não trafegam pelo barramento processador--memória. As estratégias \textit{Logging-on-Read} e \textit{Logging-on-Write}, que definem em que momento essa cópia é realizada, também não têm equivalente nos trabalhos analisados.
+
+Essas escolhas têm custos que esta tese assume. O DONUTS exige modificações nos chips de NVM e na interface de comandos entre o controlador e a memória, como observado pelos autores do JASS, e não há, até o momento, NVM comercial com capacidade de PIM. Além disso, a avaliação do DONUTS, assim como a da maioria dos trabalhos discutidos, é realizada por simulação. O \autoref{ch:DONUTS} detalha o mecanismo, e o \autoref{ch:Evaluation} quantifica seus custos e benefícios em relação ao PiCL e ao NVOverlay.
+% [AUTHOR_INPUT: decidir se a tese declara aqui ou no Capítulo 4 as premissas hoje implícitas nos artigos: domínio de persistência (write buffer de 32 entradas do controlador e row buffers dos bancos de log durante a persistência; atomicidade log->escrita no LoW), salvamento do contexto dos núcleos no commit, hipótese sobre condições de corrida em multi-core, e separação entre escritas no barramento e escritas nas células (inclusive nos bancos de log).]
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+% ---------------------------------------------------------------------
+% Tabela geral (paisagem)
+% ---------------------------------------------------------------------
+\begin{landscape}
+{\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{@{}L{2.1cm}L{1.8cm}L{2.5cm}L{2.6cm}L{2.6cm}L{1.7cm}L{2.7cm}L{2.2cm}L{2.0cm}@{}}
+\caption{Comparação dos principais mecanismos de \textit{crash consistency} para memória principal não volátil. Participação do software: E = delimitação explícita; C = transparente via compilador; T = completamente transparente. ``n.i.'' indica informação não encontrada no artigo ou não verificada nesta revisão.}
+\label{tab:comparacaogeral} \\
+\toprule
+\textbf{Trabalho} & \textbf{Software} & \textbf{Técnica} & \textbf{Delimitação} & \textbf{Local da lógica} & \textbf{Sem parada no \textit{commit}} & \textbf{Tráfego adicional} & \textbf{Energia de reserva} & \textbf{Avaliação} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Trabalho} & \textbf{Software} & \textbf{Técnica} & \textbf{Delimitação} & \textbf{Local da lógica} & \textbf{Sem parada no \textit{commit}} & \textbf{Tráfego adicional} & \textbf{Energia de reserva} & \textbf{Avaliação} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{9}{r}{\textit{continua na próxima página}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\multicolumn{9}{@{}l}{\textit{Delimitação explícita}} \\
+ATOM~\cite{joshi2017atom} & E & \textit{undo} em hardware & transação & L1 e controlador de memória & parcial & registros de \textit{log} & n.i. & simulação \\
+Proteus~\cite{shin2017proteus} & E (ISA) & \textit{undo} em hardware & transação & núcleo e WPQ & parcial & registros de \textit{log}, parte descartada na WPQ & WPQ persistente & simulação \\
+HOOP~\cite{cai2020hoop} & E (\texttt{Tx\_begin} e \texttt{Tx\_end}) & fora do lugar, com coleta de lixo & transação & controlador de memória & parcial (\textit{flush} no fim da transação) & cópias e coleta de lixo & n.i. & simulação, 8 \textit{threads} \\
+Silo~\cite{zhang2023silo} & E & \textit{undo}+\textit{redo} no chip & transação & L1 e controlador de memória & sim & baixo no caso comum & bateria & simulação, 8 núcleos \\
+NearPM~\cite{seneviratne2023nearpm} & E (API) & \textit{undo}, \textit{checkpoint}, \textit{shadow paging} & transação ou operação & dispositivo de PM & sim & comandos e dados novos & n.i. & FPGA \\
+PAX~\cite{bhardwaj2022pax} & E (\texttt{persist()}) & \textit{undo} assíncrono por épocas & chamada \texttt{persist()} & dispositivo CXL separado & parcial (\texttt{persist()} bloqueante) & coerência e linhas modificadas & n.i. & estimativa \\
+Fanmem~\cite{chen2026fanmem} & E (transações) & \textit{log} de transações & transação & \textit{switch} CXL & sim & n.i. & n.i. & n.i. \\
+\midrule
+\multicolumn{9}{@{}l}{\textit{Transparência via compilador}} \\
+Capri~\cite{jeong2022capri} & C & \textit{undo}+\textit{redo} por escrita & até 256 escritas & L1 e controlador de memória & sim & 64~B de \textit{undo} e 64~B de \textit{redo} por escrita & bateria & simulação, 8 núcleos \\
+cWSP~\cite{zeng2024cwsp} & C & regiões idempotentes e \textit{undo} especulativo & região idempotente ($\approx$38 instr.) & núcleo e controlador de memória & sim & 8~B por escrita & WPQ com bateria & simulação, 8 núcleos \\
+LightWSP~\cite{zhou2024lightwsp} & C & \textit{redo} na WPQ & metade da WPQ ($\approx$91 instr.) & WPQ & sim & 8~B por escrita & WPQ com bateria & simulação, 8 núcleos \\
+\midrule
+\multicolumn{9}{@{}l}{\textit{Transparência completa}} \\
+ThyNVM~\cite{ren2015thynvm} & T & remapeamento de blocos e páginas & 10~ms ou transbordamento de tabelas & controlador de memória e DRAM & não & \textit{checkpoint} e migração de páginas & n.i. & simulação, 1 núcleo \\
+PiCL~\cite{nguyen2018picl} & T & \textit{undo} multiversão & 30M instruções & controladores de cache & sim & registros de \textit{undo} & n.i. & simulação e FPGA, multiprograma \\
+NICO~\cite{wei2019nico} & T & \textit{buffer} de persistência não volátil & 10~ms ou \textit{buffer} cheio & caminho a partir do núcleo e controlador de memória & parcial & todas as escritas pelo caminho adicional & \textit{buffer} não volátil & simulação, 8 \textit{threads} \\
+Dual-Page~\cite{wu2019dualpage} & T & \textit{shadow paging} & 30M ciclos & controlador de memória e DRAM & não & gravação de páginas & n.i. & simulação, 4 núcleos \\
+NVOverlay~\cite{wang2021nvoverlay} & T & múltiplas versões (\textit{page overlay}) & 1M escritas ou eventos de coerência & L2, controlador dedicado e DRAM & parcial & gravação de versões & n.i. & simulação, 16 núcleos \\
+JASS~\cite{singh2023jass} & T & \textit{checkpoint} incremental & temporizador, chamadas de sistema e E/S & caches, rede em chip e controlador de memória & parcial & varredura de cache e DRAM & n.i. & simulação, 8 núcleos \\
+PPA~\cite{zeng2023ppa} & T & reexecução de escritas, sem \textit{log} & esgotamento de registradores físicos & núcleo & sim & uma linha por escrita (34\% combinadas) & capacitor & simulação, 8 núcleos \\
+ANCHOR~\cite{zhou2026anchor} & T & cópia de todas as escritas em SSD CXL & n.i. & L1, \textit{buffer} STT-RAM e SSD CXL & n.i. & todas as escritas para o SSD & n.i. & simulação, 42 cargas \\
+\midrule
+\textbf{DONUTS} & \textbf{T} & \textbf{\textit{undo} via PIM (LoR e LoW)} & \textbf{ocupação de linhas sujas (LRU-R) ou \textit{timeout}} & \textbf{LLC, controlador de memória e bancos de \textit{log} nos chips} & \textbf{sim} & \textbf{comandos DDR estendidos; sem dados de \textit{log} no barramento} & \textbf{não declarada} & \textbf{simulação, 1--16 núcleos} \\
+\end{longtable}
+}
+\end{landscape}
+% [AUTHOR_INPUT: coluna "Energia de reserva" do DONUTS marcada como "não declarada" porque os artigos não discutem o assunto. Preencher conforme a premissa adotada no Capítulo 4.]
+
+% ---------------------------------------------------------------------
+% Tabela focada nos concorrentes diretos
+% ---------------------------------------------------------------------
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{@{}L{2.2cm}L{6.1cm}L{6.1cm}@{}}
+\caption{Concorrentes diretos do DONUTS: aspectos em que cada trabalho se sobressai e aspectos em que o DONUTS se diferencia.}
+\label{tab:concorrentesdiretos} \\
+\toprule
+\textbf{Trabalho} & \textbf{Onde o trabalho se sobressai} & \textbf{Onde o DONUTS se diferencia} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Trabalho} & \textbf{Onde o trabalho se sobressai} & \textbf{Onde o DONUTS se diferencia} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+ThyNVM & Nenhuma modificação no módulo de memória ou no protocolo DDR; proteção explícita contra falhas durante o \textit{checkpoint} & Sem DRAM nem tabelas de tradução; sem parada do processador no \textit{commit}; épocas delimitadas pela ocupação da cache \\
+PiCL & Protótipo em FPGA com área medida; nenhuma modificação na memória & \textit{Log} gerado dentro dos chips, fora do barramento; linhas sujas retidas na cache até o \textit{commit}; épocas delimitadas pela ocupação da cache \\
+NICO & Avaliação \textit{multithread} desde o artigo original; nenhuma modificação na memória & Tráfego de persistência apenas no \textit{commit} e na remoção de linhas; sem caminho adicional a partir do núcleo \\
+Dual-Page & Medição do desgaste da NVM; avaliação com cargas transacionais & Persistência em segundo plano, sem suspender a execução; sem DRAM \\
+NVOverlay & Múltiplas versões; escalabilidade para vários domínios de coerência & Sem DRAM nem controlador de mapeamento dedicado; um único \textit{log} por época \\
+JASS & Latência de \textit{checkpoint} ajustável; nenhuma modificação na memória ou no protocolo & Sem DRAM, varredores ou coordenação pela rede em chip; épocas pela ocupação da cache \\
+PPA & Perda de apenas centenas de instruções; energia de reserva quantificada; nenhuma modificação na memória & Nenhuma modificação no \textit{pipeline} do núcleo; persistência uma vez por época, e não a cada escrita \\
+Capri, cWSP, LightWSP & Perda mínima em uma falha; custo de hardware baixo (LightWSP) & Sem recompilação da aplicação, das bibliotecas e do sistema operacional; sem WPQ ou \textit{buffers} com bateria \\
+ANCHOR & Resiliência a erros de memória & Sem nível adicional na hierarquia; sem duplicação de todas as escritas \\
+\end{longtable}
+}
+
+\paragraph{Considerações finais} Este capítulo mostrou que o espaço dos mecanismos de \textit{crash consistency} completamente transparentes ao software é ocupado por poucos trabalhos, divididos em duas linhas com compromissos distintos entre trabalho perdido, escritas na NVM e energia de reserva. Mostrou também que a execução de operações de recuperação no subsistema de memória tem precedentes, mas sempre em pontos da hierarquia mais distantes dos dados e, em geral, com interfaces explícitas. O DONUTS ocupa a interseção desses dois eixos: é completamente transparente, delimita as épocas pela ocupação da cache e realiza o \textit{undo logging} dentro dos chips de memória. O próximo capítulo descreve o mecanismo em detalhes.

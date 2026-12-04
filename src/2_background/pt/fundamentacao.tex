@@ -1,0 +1,196 @@
+\chapter{Fundamentação Teórica} \label{ch:Fundamentacao}
+
+% Organização deste capítulo: cada seção usa apenas conceitos definidos nas anteriores.
+% 2.1 Hierarquia de memória -> 2.2 NVM e domínio de persistência -> 2.3 Crash consistency
+% -> 2.4 Técnicas de consistência -> 2.5 Checkpointing por épocas -> 2.6 PIM.
+% Este capítulo não cataloga nem avalia trabalhos: cada conceito usa no máximo um ou dois exemplos.
+% A análise dos trabalhos relacionados está no Capítulo 3 (\autoref{ch:TrabalhosRelacionados}).
+
+Este capítulo apresenta os conceitos necessários para compreender o problema tratado nesta tese e a solução proposta. A \autoref{sec:hierarquia} revisa a organização da hierarquia de memória e o funcionamento das caches. A \autoref{sec:nvm} descreve as memórias não voláteis e o domínio de persistência dos sistemas atuais. A \autoref{sec:crashconsistency} define \textit{crash consistency}, o modelo de falhas adotado e as formas de delimitar as atualizações atômicas. A \autoref{sec:tecnicas} apresenta as técnicas de atualização e recuperação, e a \autoref{sec:epocas} descreve o \textit{checkpointing} baseado em épocas, sobre o qual o DONUTS é construído. Por fim, a \autoref{sec:pim} apresenta os conceitos de \textit{Processing-in-Memory}.
+
+
+%=====================================================================
+\section{Hierarquia de memória e caches} \label{sec:hierarquia}
+%=====================================================================
+
+Os processadores atuais acessam a memória principal por meio de uma hierarquia de caches, memórias pequenas e rápidas que mantêm cópias dos dados usados recentemente. A cache é organizada em linhas (ou blocos), tipicamente de 64 bytes, que são a unidade de transferência entre os níveis da hierarquia. Em uma cache associativa por conjunto, cada endereço é mapeado para um único conjunto, e a linha correspondente pode ocupar qualquer uma das vias desse conjunto. Os níveis mais próximos do núcleo (L1 e L2) costumam ser privados, enquanto o último nível (\textit{Last-Level Cache}, LLC) é compartilhado entre os núcleos.
+
+As caches dos processadores de propósito geral adotam a política de escrita \textit{write-back}: uma escrita modifica apenas a cópia da linha na cache, que passa a ser marcada como suja (\textit{dirty}). O conteúdo modificado só é gravado no nível seguinte quando a linha é removida da cache ou quando o software solicita explicitamente a gravação. Linhas que foram apenas lidas permanecem limpas (\textit{clean}) e podem ser descartadas sem nenhuma escrita na memória.
+
+Quando um conjunto está cheio e uma nova linha precisa ser inserida, a política de substituição escolhe a linha a ser removida, denominada vítima. A política ótima remove a linha que será referenciada mais tarde no futuro~\cite{belady1966study}, mas exige conhecimento antecipado dos acessos e serve apenas como referência teórica. Na prática, as caches aproximam esse comportamento com base no histórico de acessos. A política LRU (\textit{Least Recently Used}) remove a linha usada há mais tempo, e variantes mais recentes, como a RRIP (\textit{Re-Reference Interval Prediction}), estimam o intervalo até a próxima referência de cada linha para proteger os dados reutilizados~\cite{jaleel2010rrip}. Essas políticas tradicionais não distinguem linhas limpas de linhas sujas: ambas podem ser escolhidas como vítima, e a remoção de uma linha suja provoca uma gravação (\textit{write-back}) no nível seguinte da hierarquia. Como se verá no \autoref{ch:DONUTS}, o DONUTS explora justamente essa distinção ao integrar os \textit{checkpoints} à política de substituição.
+
+
+%=====================================================================
+\section{Memórias não voláteis} \label{sec:nvm}
+%=====================================================================
+
+As memórias não voláteis (NVMs), também referenciadas na literatura como memória persistente (PM), \textit{Storage Class Memory} (SCM) ou \textit{Non-Volatile Main Memory} (NVMM), preservam seu conteúdo na ausência de energia e são endereçáveis por byte. Essa combinação permite que as aplicações acessem dados persistentes diretamente por instruções de \textit{load} e \textit{store}, sem passar pela pilha de entrada e saída do sistema operacional.
+
+\subsection{Tecnologias e características} \label{subsec:nvmtecnologias}
+
+As principais tecnologias de NVM candidatas à memória principal são a memória de mudança de fase (PCM)~\cite{wong2010pcm, lee2009pcm}, a memória resistiva baseada em óxidos metálicos (ReRAM)~\cite{wong2012rram} e as memórias magnéticas STT-MRAM (\textit{Spin-Transfer Torque Magnetic RAM})~\cite{apalkov2013sttmram} e SOT-MRAM (\textit{Spin-Orbit Torque Magnetic RAM})~\cite{huang2025sotmram}. Apesar dos princípios físicos distintos, essas tecnologias compartilham três características que as diferenciam da DRAM e que orientam o projeto dos mecanismos discutidos nesta tese~\cite{boukhobza2018emerging}:
+
+\begin{itemize}
+    \item \textbf{Latência assimétrica:} as escritas são mais lentas e consomem mais energia que as leituras, de modo que cada escrita adicional na NVM tem custo maior que na DRAM.
+    \item \textbf{Resistência limitada a escritas (\textit{endurance}):} cada célula suporta um número finito de escritas antes de se desgastar, o que torna a vida útil do dispositivo proporcional ao volume de escritas que ele recebe. Técnicas de nivelamento de desgaste (\textit{wear leveling}) distribuem as escritas entre as células~\cite{qureshi2009startgap}, mas não reduzem o seu total.
+    \item \textbf{Densidade e ausência de \textit{refresh}:} as células não precisam ser periodicamente recarregadas, e algumas tecnologias oferecem maior densidade que a DRAM, o que favorece memórias principais de grande capacidade~\cite{lee2009pcm, qureshi2009scalable}.
+\end{itemize}
+
+% [DATA_NEEDED: tabela com latência de leitura e escrita, energia por acesso e endurance de DRAM, PCM, ReRAM, STT-MRAM e SOT-MRAM, com os valores extraídos de uma única fonte revisada por pares (por exemplo, Boukhobza et al. 2018, Tab. 1) ou de fontes indicadas linha a linha. Não preencher de memória.]
+% [AUTHOR_INPUT: conferir nas fontes citadas as três características qualitativas acima; a leitura destas referências nesta revisão foi feita apenas pelos metadados verificados no Crossref.]
+
+A consequência direta dessas características é que o volume de escritas na NVM afeta, ao mesmo tempo, o desempenho, o consumo de energia e a vida útil do sistema. Por esse motivo, as escritas adicionais introduzidas pelos mecanismos de consistência, discutidas na \autoref{sec:tecnicas}, são uma das principais métricas de avaliação desta tese.
+
+\subsection{NVM como memória principal} \label{subsec:nvmprincipal}
+
+Os módulos de memória convencionais são conectados ao processador por canais DDR, controlados pelo controlador de memória integrado ao processador. Cada módulo é composto por vários chips, e cada chip é dividido em bancos que operam de forma independente. Para ler ou escrever um dado, o controlador ativa a linha correspondente do banco, cujo conteúdo é copiado para um \textit{buffer} de linha (\textit{row buffer}), e então transfere a coluna desejada pelo barramento~\cite{seshadri2013rowclone}. Essa organização em bancos e \textit{row buffers} é relevante para esta tese porque o DONUTS acrescenta bancos de \textit{log} aos chips de memória (\autoref{ch:DONUTS}).
+
+O primeiro produto comercial de NVM endereçável por byte foi a linha Intel Optane DC Persistent Memory, baseada na tecnologia 3D XPoint e conectada ao mesmo barramento DDR dos módulos de DRAM~\cite{peng2019optane}. Em 2022, a Intel anunciou o encerramento desse negócio~\cite{intel2022form10q}. A interface CXL (\textit{Compute Express Link}), que permite conectar dispositivos de memória por meio de um protocolo coerente sobre PCIe~\cite{dassharma2024cxl}, tornou-se desde então o principal caminho para memórias persistentes de grande capacidade. Os produtos anunciados nessa linha combinam DRAM, memória \textit{flash} e uma fonte de energia de reserva em um mesmo dispositivo CXL~\cite{smart2025nvcmm, samsung2024cmmh}, e a primeira caracterização revisada por pares de um desses dispositivos foi publicada recentemente~\cite{sun2026cmmh}. Em paralelo, as tecnologias de MRAM avançam em memórias embarcadas~\cite{renesas2024isscc} e em protótipos de SOT-MRAM~\cite{huang2025sotmram}.
+
+Nesta tese, a NVM é tratada como um cenário-alvo: uma memória principal endereçável por byte, construída com uma das tecnologias da \autoref{subsec:nvmtecnologias} e conectada ao processador por uma interface DDR ou CXL. As técnicas discutidas a seguir não dependem de um produto específico.
+
+\subsection{Domínio de persistência} \label{subsec:dominiopersistencia}
+
+Mesmo com a memória principal não volátil, nem todo dado escrito pelo programa está protegido contra falhas. O conjunto de estruturas cujo conteúdo sobrevive a uma falha de energia é denominado domínio de persistência. Nos sistemas com Optane, o domínio de persistência padrão incluía a fila de escritas pendentes (\textit{Write Pending Queue}, WPQ) do controlador de memória: o mecanismo ADR (\textit{Asynchronous DRAM Refresh}) garante, com a energia residual da fonte, que as escritas presentes na WPQ cheguem à NVM. As caches, os registradores e os \textit{buffers} do núcleo permanecem fora do domínio de persistência. Assim, um dado modificado só se torna persistente quando a linha que o contém deixa a cache, seja por uma remoção decidida pela política de substituição, seja por uma gravação solicitada pelo software.
+% [VERIFY_REF: indicar uma fonte primária para a definição de ADR e eADR (documentação da Intel ou survey revisado por pares, com página).]
+
+\paragraph{Controle da persistência em arquiteturas x86} Para controlar quando e em que ordem os dados se tornam persistentes, o software dispõe de instruções específicas da arquitetura, inseridas pela biblioteca ou pelo compilador. Em arquiteturas x86, as principais são~\cite{intel-sdm}:
+
+\begin{itemize}
+    \item \textbf{\texttt{CLFLUSH} (\textit{Cache Line Flush}):} grava a linha de cache de volta na memória, caso tenha sido modificada, e a invalida em todos os níveis da hierarquia de cache. As execuções de \texttt{CLFLUSH} são ordenadas entre si, o que serializa a gravação de múltiplas linhas.
+    \item \textbf{\texttt{CLFLUSHOPT} (\textit{Optimized Cache Line Flush}):} variante otimizada da \texttt{CLFLUSH} cujas execuções sobre linhas diferentes não são ordenadas entre si, o que permite gravar várias linhas de cache de forma concorrente.
+    \item \textbf{\texttt{CLWB} (\textit{Cache Line Write Back}):} grava a linha modificada de volta na memória sem necessariamente invalidá-la, de modo que acessos futuros ainda possam encontrá-la na cache.
+    \item \textbf{\texttt{SFENCE} (\textit{Store Fence}):} barreira de memória que garante que todas as escritas anteriores, incluindo as gravações iniciadas por \texttt{CLFLUSHOPT} e \texttt{CLWB}, sejam concluídas antes de qualquer escrita posterior.
+\end{itemize}
+
+Essas instruções são combinadas para estabelecer a ordem exigida pela técnica de consistência. Em uma atualização protegida por \textit{logging} (\autoref{sec:tecnicas}), por exemplo, o registro de \textit{log} precisa ser gravado com \texttt{CLWB} e seguido de uma \texttt{SFENCE} antes que os dados originais sejam modificados. Cada barreira obriga o processador a aguardar a conclusão das gravações pendentes, o que coloca a persistência no caminho crítico de execução, uma das limitações apontadas no \autoref{ch:Introducao}. As regras que definem a ordem em que as escritas se tornam persistentes constituem o modelo de persistência da arquitetura~\cite{pelley2014persistency}.
+
+\paragraph{Ampliação do domínio de persistência} Uma alternativa é estender o domínio de persistência para incluir as caches. Na proposta de \textit{Whole-System Persistence} (WSP), todo o estado volátil do sistema é gravado na NVM no momento da falha, com a energia residual da fonte de alimentação~\cite{narayanan2012wsp}. A plataforma eADR (\textit{extended ADR}) aplica a mesma ideia às caches do processador. Essas soluções eliminam as instruções de gravação explícita, mas exigem energia de reserva suficiente para gravar todas as linhas sujas no pior caso, que cresce com a capacidade das caches~\cite{zhang2023silo}, e outros autores relatam que o eADR está restrito a determinadas fontes de alimentação e desabilitado mesmo em servidores recentes~\cite{han2023thoth}. Além disso, mesmo a WSP original deixa em aberto a recuperação do estado dos dispositivos periféricos e o tratamento de falhas de software~\cite[p.~152:6]{baldassin2021survey}.
+% [DATA_NEEDED: o Silo (HPCA 2023) compara a energia de flush do eADR com a de BBB e do próprio Silo para 8 núcleos; as notas registram "54.377 µJ" para o eADR, com separador ambíguo (54,4 mJ ou 54,377 µJ). Conferir no PDF antes de citar o número.]
+
+Ampliar o domínio de persistência resolve o problema da durabilidade, mas não o da atomicidade. Um dado persistido no instante da falha pode corresponder a uma atualização incompleta, e uma linha suja removida da cache antes do fim de uma atualização sobrescreve a versão anterior na NVM~\cite{ye2024hercules}. A próxima seção define esse problema.
+
+
+%=====================================================================
+\section{\textit{Crash consistency}} \label{sec:crashconsistency}
+%=====================================================================
+
+\subsection{Definição} \label{subsec:crashconsistency}
+
+\textit{Crash consistency} é a propriedade que garante que, após uma falha, os dados na NVM possam ser restaurados a um estado consistente~\cite{ren2015thynvm}. Para isso, os mecanismos de \textit{crash consistency} adotam duas propriedades das transações de bancos de dados: atomicidade e durabilidade. A atomicidade exige que as escritas de uma atualização sejam aplicadas segundo o princípio ``tudo ou nada'': ou todas se tornam persistentes, ou nenhuma. A durabilidade exige que uma atualização, uma vez confirmada, sobreviva a falhas, mesmo que parte de seus dados ainda esteja em componentes voláteis no momento da confirmação. A combinação das duas propriedades é denominada durabilidade atômica (\textit{atomic durability})~\cite{joshi2017atom}.
+
+A atomicidade é necessária porque uma atualização de dados persistentes raramente corresponde a uma única escrita. Inserir um elemento em uma estrutura de dados, por exemplo, exige modificar várias palavras na memória, frequentemente localizadas em linhas de cache distintas. Se o sistema falhar durante essa sequência de escritas, a NVM pode conter apenas parte das modificações. Considere a inserção de um nó em uma lista duplamente encadeada. Além de inicializar o novo nó, o programa precisa atualizar dois ponteiros: o ponteiro \texttt{next} do nó anterior e o ponteiro \texttt{prev} do nó seguinte. Se o sistema falhar depois que apenas um desses ponteiros tiver sido persistido, a lista ficará inconsistente, com ligações incorretas entre os nós. Após o reinício, essa inconsistência permanece na memória, embora cada escrita, individualmente, tenha sido executada sem erro. O hardware atual garante atomicidade apenas para pequenas granularidades, tipicamente 8 bytes em processadores de 64 bits~\cite{cai2020hoop}. Atualizações maiores, que envolvem múltiplas palavras ou linhas de cache, exigem que o sistema mantenha informações auxiliares, como registros de \textit{log}, cópias dos dados ou \textit{checkpoints}, a partir das quais o estado consistente possa ser reconstruído. As técnicas que mantêm essas informações são descritas na \autoref{sec:tecnicas}.
+
+\subsection{Modelo de falhas} \label{subsec:modelofalhas}
+
+Esta tese considera falhas do sistema que interrompem a execução de forma abrupta, como interrupções de energia e travamentos do sistema. Após uma falha desse tipo, o conteúdo das estruturas voláteis, como registradores e caches, é perdido, enquanto o conteúdo da NVM é preservado. Erros de programação que corrompem dados sem relação com a consistência das atualizações estão fora do escopo deste trabalho, assim como nos demais mecanismos de \textit{crash consistency} baseados em \textit{checkpoint}~\cite[p.~152:26]{baldassin2021survey}.
+
+\subsection{Delimitação das atualizações atômicas} \label{subsec:delimitacao}
+
+Os mecanismos de \textit{crash consistency} podem ser classificados segundo dois eixos independentes. O primeiro é a implementação: o mecanismo pode ser realizado inteiramente em software ou contar com suporte de hardware. O segundo, mais relevante para esta tese, é quem assume a responsabilidade de delimitar as atualizações atômicas.
+
+\paragraph{Delimitação explícita} Nos mecanismos com delimitação explícita, essa responsabilidade é do programador. Bibliotecas, compiladores e modelos de programação persistente, como NV-Heaps~\cite{coburn2011nvheaps} e Mnemosyne~\cite{volos2011mnemosyne}, oferecem tipos de dados, alocadores e construções transacionais com os quais o programador indica quais dados são persistentes e quais atualizações devem ser atômicas. Os mecanismos assistidos por hardware (\textit{hardware-assisted logging}), como o Proteus~\cite{shin2017proteus}, transferem ao hardware parte do trabalho de gerar e ordenar os registros de recuperação, mas preservam a mesma interface: as regiões atômicas continuam delimitadas pelo programador, em geral por transações~\cite[p.~152:23]{baldassin2021survey}.
+
+\paragraph{Delimitação transparente} Nos mecanismos transparentes ao software, como ThyNVM~\cite{ren2015thynvm}, PiCL~\cite{nguyen2018picl} e NICO~\cite{wei2019nico}, a própria arquitetura garante a consistência, sem exigir alterações no código da aplicação. Do ponto de vista do programador, essa é a abordagem mais simples, pois nenhuma marcação precisa ser acrescentada ao código~\cite[p.~152:25]{baldassin2021survey}.
+% Nota terminológica: o survey de Baldassin et al. também classifica os mecanismos pela forma de identificar QUAIS DADOS são persistentes (transparente, transitiva e seletiva; Fig. 10, p. 152:26). Esse eixo é distinto do eixo usado aqui, que trata de QUEM DELIMITA as atualizações atômicas. O termo "híbrido" não é usado nesta tese porque o survey o reserva para combinações de técnicas de software (p. 152:20).
+
+A \autoref{fig:softwarebasedtransparent}, apresentada no \autoref{ch:Introducao}, ilustra a diferença entre as duas abordagens com uma mesma operação: percorrer uma lista encadeada persistente e substituir os valores iguais a \texttt{old\_value} por \texttt{new\_value}. Na versão baseada em software (\autoref{fig:softwarebasedtransparent}a), escrita com a interface do NV-Heaps, o programador precisa abrir explicitamente o \textit{heap} persistente e obter a raiz da lista (linhas 3 e 4), acessar os dados por meio dos métodos fornecidos pela biblioteca (linhas 7 a 9) e delimitar a região atômica com \texttt{AtomicBegin} e \texttt{AtomicEnd} (linhas 5 e 11). Na versão transparente ao software (\autoref{fig:softwarebasedtransparent}b), o código é o mesmo que seria escrito para uma memória volátil.
+
+A delimitação explícita fornece ao mecanismo informação precisa sobre quais escritas precisam ser protegidas, mas transfere ao programador uma responsabilidade sujeita a erros~\cite{wei2019nico}. Se a região atômica for declarada de forma incorreta, por exemplo, deixando de fora uma das escritas, uma falha pode deixar a lista parcialmente atualizada, sem possibilidade de recuperação. Esses erros não são hipotéticos: uma ferramenta de verificação recente encontrou violações de consistência em 12 dos 26 programas de exemplo da biblioteca PMDK analisados por seus autores~\cite{han2025robustness}. Além disso, cada mecanismo adota sua própria interface de programação, de modo que portar uma aplicação de um mecanismo para outro, como do NV-Heaps para o Mnemosyne, exige reescrever todo o código de acesso aos dados persistentes. Aplicações legadas, por sua vez, só podem tirar proveito da persistência após serem reescritas. Os mecanismos transparentes ao software eliminam esses custos e, com eles, toda uma classe de erros de consistência introduzidos pelo programador, como o uso equivocado de uma biblioteca transacional, a anotação incorreta de uma transação ou a omissão de uma anotação por descuido. Em contrapartida, sem informação sobre a semântica da aplicação, precisam proteger todas as escritas na memória persistente. Por isso, mecanismos como ThyNVM e PiCL garantem a consistência em intervalos de execução denominados épocas, descritos na \autoref{sec:epocas}.
+% [VERIFY: confirmar no texto completo do PMVerify (ASPLOS 2025) a formulação exata: "12 violações de robustez em 26 programas de exemplo do PMDK".]
+
+
+%=====================================================================
+\section{Técnicas de atualização e recuperação} \label{sec:tecnicas}
+%=====================================================================
+
+Independentemente de quem delimita as atualizações atômicas, todo mecanismo de \textit{crash consistency} precisa manter, durante a atualização, uma versão consistente dos dados a partir da qual o estado possa ser restaurado. As técnicas para isso foram desenvolvidas originalmente em sistemas de bancos de dados e de arquivos~\cite{haerder1983principles} e podem ser divididas em dois grupos, conforme o local em que os novos valores são escritos: atualização no próprio lugar (\textit{in-place}), protegida por um \textit{log}, e atualização fora do lugar (\textit{out-of-place}).
+
+\subsection{\textit{Write-ahead logging}} \label{subsec:wal}
+
+No \textit{write-ahead logging} (WAL), os dados são atualizados em seu endereço original, e as informações necessárias à recuperação são gravadas antes em uma área separada, o \textit{log}~\cite{mohan1992aries}. A regra que dá nome à técnica é de ordenação: o registro de \textit{log} precisa se tornar persistente antes do dado que ele protege. Conforme o conteúdo do registro, distinguem-se três variantes.
+
+\paragraph{\textit{Undo logging}} Antes de cada modificação, o valor antigo do dado é copiado para o \textit{log}. Uma vez persistido o registro, o dado pode ser atualizado no lugar. Ao final da atualização, os novos valores são persistidos e o \textit{log} é descartado, o que confirma a atualização. Se ocorrer uma falha antes da confirmação, a recuperação percorre o \textit{log} e restaura os valores antigos, desfazendo as modificações incompletas. A vantagem do \textit{undo logging} é que as leituras sempre encontram o valor mais recente no endereço original. A desvantagem é que todos os novos valores precisam estar persistidos antes que a atualização seja confirmada, o que impõe ordenação também na confirmação.
+
+\paragraph{\textit{Redo logging}} Os novos valores são gravados no \textit{log}, e os endereços originais só são atualizados depois que a atualização é confirmada. Se ocorrer uma falha, a recuperação reaplica os registros das atualizações confirmadas e descarta os das demais. O \textit{redo logging} permite confirmar a atualização assim que o \textit{log} estiver persistido, mas exige que as leituras realizadas antes da aplicação do \textit{log} sejam redirecionadas para ele, a fim de obter o valor mais recente.
+
+\paragraph{\textit{Undo+redo logging}} Os registros contêm o valor antigo e o novo. Essa combinação relaxa as restrições de ordenação das duas variantes anteriores, ao custo de registros maiores, e é adotada por vários mecanismos assistidos por hardware~\cite[p.~152:23]{baldassin2021survey}.
+
+\subsection{Atualização fora do lugar} \label{subsec:outofplace}
+
+Nas técnicas de atualização fora do lugar, os novos valores são escritos em um local diferente do original, e a versão anterior permanece intacta até que a atualização seja confirmada.
+
+\paragraph{\textit{Copy-on-write} e \textit{shadow paging}} No \textit{copy-on-write} (CoW), a primeira modificação de um bloco de dados cria uma cópia do bloco, sobre a qual as escritas são realizadas. Depois que a cópia é persistida, um ponteiro é atualizado atomicamente para que ela passe a ser a versão válida. O \textit{shadow paging} organiza essa ideia em torno de uma tabela de mapeamento: a tabela corrente aponta para as novas cópias, enquanto a tabela sombra continua apontando para a última versão consistente, e a confirmação consiste em trocar atomicamente a raiz da tabela. Em memória persistente endereçável por byte, a granularidade das cópias pode ser reduzida, e a troca de raiz pode ser antecipada para o nível da estrutura modificada~\cite{condit2009bpfs}. A recuperação é imediata, pois basta usar a versão apontada pela raiz persistida.
+
+\paragraph{Estrutura em \textit{log}} Na abordagem estruturada em \textit{log} (\textit{log-structured}), herdada dos sistemas de arquivos~\cite{rosenblum1992lfs}, toda atualização é anexada sequencialmente ao final de uma área de \textit{log}, e um índice mapeia cada endereço lógico para a versão mais recente. O próprio \textit{log} contém os dados, de modo que não há cópia separada, mas a abordagem exige coleta de lixo para recuperar o espaço ocupado por versões obsoletas e uma indireção a cada acesso.
+
+\subsection{Custos das técnicas} \label{subsec:custostecnicas}
+
+Todas as técnicas acima introduzem escritas adicionais na memória persistente: o \textit{logging} grava cada dado protegido duas vezes, uma no \textit{log} e outra no endereço original, e as técnicas fora do lugar gravam cópias e metadados de mapeamento, além das escritas da coleta de lixo. Esse aumento no volume de escritas em relação às escritas da aplicação é denominado amplificação de escrita. Diante das características da NVM descritas na \autoref{subsec:nvmtecnologias}, a amplificação de escrita reduz o desempenho, aumenta o consumo de energia e acelera o desgaste das células. As técnicas também diferem quanto à ordenação exigida (\autoref{subsec:dominiopersistencia}) e ao custo de indireção nas leituras. Os mecanismos práticos frequentemente combinam técnicas para equilibrar esses custos~\cite[p.~152:20]{baldassin2021survey}.
+
+
+%=====================================================================
+\section{\textit{Checkpointing} baseado em épocas} \label{sec:epocas}
+%=====================================================================
+
+Um \textit{checkpoint} é uma cópia do estado de um sistema, salva em armazenamento estável, a partir da qual a execução pode ser retomada após uma falha~\cite{elnozahy2002survey}. Em arquiteturas de hardware, o \textit{checkpoint} global e periódico de todo o estado da memória foi proposto inicialmente para aumentar a disponibilidade de multiprocessadores com memória compartilhada~\cite{sorin2002safetynet, prvulovic2002revive}. Com a NVM como memória principal, o mesmo princípio passou a ser empregado para obter \textit{crash consistency} de forma transparente ao software: como o mecanismo não conhece as transações da aplicação, ele divide a execução em intervalos, denominados épocas, e garante que, após uma falha, a memória reflita o estado exato do fim de alguma época já confirmada~\cite{ren2015thynvm, nguyen2018picl}.
+
+\textit{Checkpointing} e as técnicas da \autoref{sec:tecnicas} estão em níveis diferentes. O \textit{checkpointing} define quando e qual estado deve ser preservado; as técnicas de \textit{logging} e de atualização fora do lugar definem como as versões necessárias à recuperação são mantidas. Um mecanismo de \textit{checkpointing} pode, por exemplo, empregar \textit{undo logging} para guardar os valores que cada época sobrescreve, ou cópias de páginas para manter a versão do último \textit{checkpoint}.
+
+\subsection{Fases de uma época} \label{subsec:fasesepoca}
+
+Cada época passa por três fases:
+
+\begin{enumerate}
+    \item \textbf{Execução:} a aplicação executa normalmente, e o mecanismo registra as informações necessárias para desfazer ou refazer as modificações realizadas na época.
+    \item \textbf{\textit{Commit}:} ao fim da época, o mecanismo captura o estado que compõe o \textit{checkpoint}: os dados modificados que ainda estão em estruturas voláteis, como as linhas sujas da cache, e o contexto do processador, isto é, os registradores de cada núcleo.
+    \item \textbf{Persistência:} o estado capturado é gravado na NVM. Quando essa gravação termina, a época é considerada persistida, e as informações de recuperação das épocas anteriores podem ser descartadas.
+\end{enumerate}
+
+Se as três fases forem executadas em sequência, o processador fica parado durante o \textit{commit} e a persistência, e o custo do \textit{checkpoint} é integralmente somado ao tempo de execução. Para reduzir esse custo, os mecanismos sobrepõem a fase de persistência de uma época à fase de execução das seguintes. Nesse caso, várias épocas podem estar em andamento ao mesmo tempo: uma em execução e outras aguardando a conclusão de sua persistência. A gravação conjunta das modificações de uma época inteira, em vez de atualização por atualização, é análoga ao \textit{group commit} dos sistemas de bancos de dados e permite que um dado modificado várias vezes na mesma época seja gravado na NVM uma única vez.
+
+\subsection{Delimitação das épocas} \label{subsec:delimitacaoepocas}
+
+O critério que encerra uma época determina o compromisso entre o custo do \textit{checkpoint} e a quantidade de trabalho perdida em uma falha. Épocas curtas reduzem o trabalho perdido, mas aumentam a frequência dos \textit{commits}; épocas longas amortizam o custo dos \textit{commits}, mas exigem mais espaço para as informações de recuperação. Na literatura, a duração das épocas é definida por três tipos de critério:
+
+\begin{itemize}
+    \item \textbf{Intervalo fixo:} a época termina após um intervalo predefinido, medido em tempo, ciclos, instruções ou número de escritas.
+    \item \textbf{Esgotamento de recursos:} a época termina antecipadamente quando uma estrutura do mecanismo, como uma tabela de metadados ou um \textit{buffer} de persistência, fica cheia.
+    \item \textbf{Eventos externos:} a época termina antes de operações que tornam o estado visível fora do sistema, como chamadas de sistema e operações de entrada e saída.
+\end{itemize}
+
+Os critérios adotados por cada mecanismo são discutidos no \autoref{ch:TrabalhosRelacionados}.
+
+\subsection{Semântica de recuperação} \label{subsec:semanticarecuperacao}
+
+Nos mecanismos baseados em épocas, a recuperação restaura o último estado consistente persistido: as atualizações das épocas interrompidas pela falha são desfeitas, e o sistema retoma a execução a partir do último \textit{checkpoint}. Esses mecanismos, portanto, não oferecem persistência imediata~\cite[p.~152:26]{baldassin2021survey}: o estado recuperado é consistente, mas pode não refletir as atualizações realizadas pouco antes da falha. Trata-se de uma escolha de projeto comum a mecanismos como ThyNVM~\cite{ren2015thynvm} e PiCL~\cite{nguyen2018picl}, na qual a consistência é priorizada e a perda de atualizações é limitada às épocas que ainda não haviam sido persistidas no momento da falha. O mesmo compromisso é adotado há décadas por sistemas de armazenamento que mantêm escritas em \textit{buffers} antes de persisti-las, e foi formalizado recentemente para memória persistente sob o nome de durabilidade com \textit{buffer} (\textit{buffered durability})~\cite{du2025reconciling}.
+
+Uma consequência dessa semântica diz respeito às operações de entrada e saída. Um dado enviado para fora do sistema, como uma mensagem de rede, não pode ser desfeito na recuperação. Por isso, os mecanismos baseados em épocas precisam encerrar e persistir a época corrente antes que uma operação desse tipo se torne visível externamente.
+% [AUTHOR_INPUT: confirmar se o DONUTS aguarda a conclusão da persistência da época antecipada antes de liberar a operação de E/S (o CCPE menciona o uso de fences para antecipar o commit, p. 9). Esta definição deve ser coerente com o Capítulo 4.]
+
+
+%=====================================================================
+\section{\textit{Processing-in-Memory}} \label{sec:pim}
+%=====================================================================
+
+Nas arquiteturas convencionais, todo processamento ocorre no processador, e os dados precisam atravessar o barramento entre a memória e os núcleos a cada uso. O \textit{Processing-in-Memory} (PIM) reduz essa movimentação ao executar operações no próprio subsistema de memória, próximo de onde os dados estão armazenados~\cite{mutlu2023primer, ghose2019pim}. A motivação para essa abordagem e suas aplicações recentes foram apresentadas no \autoref{ch:Introducao}; esta seção descreve as formas de realizá-la.
+
+A literatura distingue duas abordagens para realizar o PIM~\cite{mutlu2023primer}. No processamento usando a memória (\textit{processing-\hspace{0pt}using-\hspace{0pt}memory}), as próprias estruturas da memória executam a operação, explorando suas propriedades analógicas ou sua organização interna. Um exemplo é a cópia de linhas inteiras entre posições de um mesmo banco de DRAM, sem que os dados deixem o chip~\cite{seshadri2013rowclone}; em NVM, propriedades das células resistivas permitem executar operações lógicas sobre linhas inteiras~\cite{li2016pinatubo}. No processamento próximo à memória (\textit{processing-\hspace{0pt}near-\hspace{0pt}memory}), unidades de processamento são integradas ao chip de memória, próximas dos bancos, ou a uma camada lógica do módulo ou do empilhamento de memória. As primeiras implementações comerciais seguem essa segunda abordagem, com unidades de processamento junto aos bancos de memórias HBM~\cite{lee2021pim} e de módulos DDR~\cite{gomezluna2022benchmarking}.
+
+Para a discussão desta tese, é útil distinguir o ponto da hierarquia em que a lógica adicional é colocada:
+
+\begin{enumerate}
+    \item \textbf{No controlador de memória do processador:} a lógica fica no mesmo chip do processador, e os dados ainda atravessam o canal de memória. Essa posição não caracteriza PIM.
+    \item \textbf{No controlador do módulo ou do dispositivo de memória:} a lógica fica no módulo ou em um dispositivo conectado por CXL, fora do chip do processador, mas separada dos chips que armazenam os dados.
+    \item \textbf{Dentro dos chips de memória:} a lógica opera junto aos bancos, e os dados não deixam o chip.
+\end{enumerate}
+
+Quanto mais próxima dos dados está a lógica, menor é a movimentação de dados que ela evita no barramento e nos canais internos. Em contrapartida, a lógica dentro dos chips exige modificar o projeto do chip de memória e, quando é acionada pelo controlador, a interface de comandos entre ambos. Os trabalhos que levam operações de recuperação para o subsistema de memória, situados em diferentes pontos dessa classificação, são discutidos no \autoref{ch:TrabalhosRelacionados}. O DONUTS opera no terceiro nível: os bancos de \textit{log} ficam dentro dos chips de NVM (\autoref{ch:DONUTS}).
+% [VERIFY: PIM comercial em NVM não foi encontrado nas buscas desta revisão; PIM comercial em DRAM restrito a HBM-PIM (Samsung) e UPMEM, além de amostras como AiMX (SK hynix, fonte jornalística). Manter a afirmação qualitativa ou citar fonte revisada por pares.]
+
+
+%=====================================================================
+\section{Considerações finais} \label{sec:fundamentacaofinal}
+%=====================================================================
+
+Este capítulo apresentou os conceitos sobre os quais esta tese se apoia. As memórias não voláteis permitem manter dados persistentes na memória principal, mas as caches voláteis e a atomicidade limitada do hardware tornam necessário um mecanismo de \textit{crash consistency}. Esse mecanismo pode exigir que o programador delimite as atualizações atômicas ou garanti-las de forma transparente, por meio de \textit{checkpoints} em épocas. Em ambos os casos, as técnicas de atualização e recuperação introduzem escritas adicionais na NVM, cujo custo é agravado pela latência assimétrica e pela resistência limitada das células. O \textit{Processing-in-Memory} oferece uma forma de executar parte desse trabalho dentro da memória. O próximo capítulo analisa os trabalhos que exploram essas alternativas e posiciona o DONUTS em relação a eles.
