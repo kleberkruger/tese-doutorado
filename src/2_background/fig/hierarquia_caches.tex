@@ -1,0 +1,35 @@
+% Hierarquia de caches de um processador multinúcleo: L1 e L2 privadas, LLC compartilhada.
+\tikzset{
+  cb/.style={draw,thick,rounded corners=2pt,align=center,font=\footnotesize,minimum height=0.6cm},
+  core/.style={cb,fill=green!15,minimum width=1.9cm},
+  priv/.style={cb,fill=blue!8,minimum width=1.9cm},
+  shared/.style={cb,fill=blue!18,minimum width=7.4cm},
+  mc/.style={cb,fill=black!8,minimum width=7.4cm},
+  nvmb/.style={cb,fill=red!20,minimum width=7.4cm,minimum height=0.7cm},
+  lk/.style={<->,>=Stealth,thick}
+}
+\begin{tikzpicture}
+  \foreach \x/\n/\c in {0/0/c0, 2.5/1/c1, 5.5/{n-1}/c2} {
+    \node[core] (\c) at (\x,0) {Núcleo $\n$};
+    \node[priv] (\c l1) at (\x,-1.1) {L1};
+    \node[priv] (\c l2) at (\x,-2.2) {L2};
+    \draw[lk] (\c) -- (\c l1);
+    \draw[lk] (\c l1) -- (\c l2);
+  }
+  \node[font=\large] at (4.0,-1.1) {$\cdots$};
+  \node[shared] (llc) at (2.75,-3.5) {LLC};
+  \foreach \c in {c0,c1,c2} \draw[lk] (\c l2) -- (\c l2 |- llc.north);
+  \node[mc] (mc) at (2.75,-4.7) {Controlador de memória};
+  \draw[lk] (llc) -- (mc);
+  \node[nvmb] (mem) at (2.75,-6.2) {Memória principal (NVM)};
+  \draw[lk] (mc) -- (mem);
+  % fronteira do chip do processador e separação entre caches privadas e compartilhada
+  \node[draw,dashed,thick,black!50,rounded corners=4pt,inner sep=6pt,fit=(c0)(c2)(mc)] (chip) {};
+  \node[font=\scriptsize,text=black!60,anchor=south east] at (chip.north east) {Processador};
+  \draw[decorate,decoration={brace,amplitude=4pt},thick,black!60]
+    ([xshift=5pt]chip.east |- c2l1.north) -- ([xshift=5pt]chip.east |- c2l2.south)
+    node[midway,right=5pt,font=\scriptsize] {privadas};
+  \draw[decorate,decoration={brace,amplitude=4pt},thick,black!60]
+    ([xshift=5pt]chip.east |- llc.north) -- ([xshift=5pt]chip.east |- llc.south)
+    node[midway,right=5pt,font=\scriptsize] {compartilhada};
+\end{tikzpicture}

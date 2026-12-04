@@ -25,10 +25,10 @@ Garantir \textit{crash consistency} tem sido um desafio para os sistemas com NVM
 \begin{figure}[ht]
     \centering
     \begin{minipage}[t]{.49\linewidth}
-        \lstinputlisting[language=C++,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,linewidth=\linewidth,breaklines=true,frame=none,aboveskip=0pt,xleftmargin=0pt,numbers=left,numberstyle=\tiny,label={lst:lstinputlisting21}]{1_introduction/src/software_based_code.cpp}
+        \lstinputlisting[style=cppcolor,linewidth=\linewidth,label={lst:lstinputlisting21}]{1_introduction/src/software_based_code.cpp}
     \end{minipage}\hfill
     \begin{minipage}[t]{.49\linewidth}
-        \lstinputlisting[language=C++,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,linewidth=\linewidth,breaklines=true,frame=none,aboveskip=0pt,xleftmargin=0pt,numbers=left,numberstyle=\tiny,label={lst:lstinputlisting22}]{1_introduction/src/software_transparent_code.cpp}
+        \lstinputlisting[style=cppcolor,linewidth=\linewidth,label={lst:lstinputlisting22}]{1_introduction/src/software_transparent_code.cpp}
     \end{minipage}
     \par\medskip
     \begin{minipage}[t]{.49\linewidth}
@@ -37,7 +37,7 @@ Garantir \textit{crash consistency} tem sido um desafio para os sistemas com NVM
     \begin{minipage}[t]{.49\linewidth}
         \subcaption{Software-transparent}
     \end{minipage}
-    \caption{Examples of software-based and software-transparent implementations. The second does not require changes to the application's source code. Adapted from~\cite{wei2019nico}.}
+    \caption[Software-based and software-transparent implementations]{Examples of software-based and software-transparent implementations. The second does not require changes to the application's source code. Adapted from~\cite{wei2019nico}.}
     \label{fig:softwarebasedtransparent}
 \end{figure}
 
@@ -55,7 +55,7 @@ Garantir \textit{crash consistency} tem sido um desafio para os sistemas com NVM
         \caption{DONUTS}
         \label{Fig:ProposeDonuts}
     \end{subfigure}
-    \caption{Previous crash consistency mechanisms and the DONUTS method using PIM.}
+    \caption[Previous crash consistency mechanisms and DONUTS]{Previous crash consistency mechanisms and the DONUTS method using PIM.}
     \label{fig:proposeothersvsdonuts}
 \end{figure}
 
@@ -97,15 +97,14 @@ Na última etapa, propusemos uma política híbrida que une as vantagens das dua
 
 \section{Organização do Texto} \label{sec:Organizacao}
 
-Este documento contém \textbf{N} capítulos, sendo o primeiro esta introdução.
-Os capítulos restantes estão divididos em quatro partes: fundamentação, DONUTS, avaliação e conclusão.
-%% TODO: ajustar o número de capítulos e as partes conforme a versão final.
+Além desta introdução, esta tese está organizada em outros cinco capítulos.
 
-\paragraph{Fundamentação e trabalhos relacionados} O \autoref{ch:Fundamentacao} apresenta os conceitos em que esta tese se apoia: a hierarquia de memória, as memórias não voláteis e o domínio de persistência, o problema de \textit{crash consistency}, as técnicas de atualização e recuperação, o \textit{checkpointing} baseado em épocas e o \textit{Processing-in-Memory}.
+O \autoref{ch:Fundamentacao} apresenta os conceitos em que a tese se apoia: a hierarquia de memória e as políticas de substituição de cache, as memórias não voláteis e o seu uso como memória principal, o problema de \textit{crash consistency}, a ordenação da persistência e as técnicas de atualização e recuperação, o \textit{checkpointing} baseado em épocas e o \textit{Processing-in-Memory}.
+
 O \autoref{ch:TrabalhosRelacionados} analisa os mecanismos de \textit{crash consistency} propostos na literatura, com ênfase nos mecanismos transparentes ao software e nos que executam operações de recuperação no subsistema de memória, e posiciona o DONUTS em relação a eles.
 
-\paragraph{DONUTS} O \autoref{ch:DONUTS} descreve a arquitetura DONUTS e sua implementação: a integração do \textit{checkpointing} à política de substituição da cache, a formação de épocas dinâmicas, o uso de PIM e as estratégias LoR, LoW e a política híbrida adaptativa.
+O \autoref{ch:DONUTS} descreve a arquitetura DONUTS e sua implementação: a integração do \textit{checkpointing} à política de substituição da cache, a formação de épocas dinâmicas, o uso de PIM, as estratégias LoR e LoW e a política híbrida adaptativa.
 
-\paragraph{Avaliação} O \autoref{ch:Evaluation} apresenta a metodologia e os parâmetros de avaliação e os resultados obtidos, comparando DONUTS com outros mecanismos de \textit{crash consistency}.
+O \autoref{ch:Evaluation} apresenta a metodologia e os parâmetros de avaliação e discute os resultados obtidos, comparando o DONUTS com outros mecanismos de \textit{crash consistency}.
 
-\paragraph{Conclusão} O \autoref{ch:Conclusion} conclui esta tese e apresenta trabalhos futuros.
+Por fim, o \autoref{ch:Conclusion} apresenta as conclusões da tese e as direções para trabalhos futuros.

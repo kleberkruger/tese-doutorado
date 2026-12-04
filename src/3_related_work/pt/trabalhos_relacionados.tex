@@ -1,14 +1,14 @@
 \chapter{Trabalhos Relacionados} \label{ch:TrabalhosRelacionados}
 
 % Organização: os trabalhos são agrupados pela participação exigida do software, em ordem decrescente
-% (delimitação explícita -> compilador -> nenhuma), terminando nos concorrentes diretos.
+% (baseados em software -> transparentes via compilador -> completamente transparentes), terminando nos concorrentes diretos.
 % Os trabalhos que levam operações de recuperação para o subsistema de memória formam um grupo à parte,
 % porque é nesse eixo que se situa a contribuição de PIM do DONUTS.
 % Cada trabalho aparece em uma única seção. Conceitos são remetidos ao Capítulo 2, não redefinidos.
 % Números de terceiros: sempre os relatados pelos próprios autores, com o respectivo baseline; não são comparáveis entre artigos.
 % Fontes: database/reports/Concorrentes diretos do DONUTS.md e database/reports/Estado da arte crash consistency NVM.md.
 
-Este capítulo analisa os mecanismos de \textit{crash consistency} para memória principal não volátil e posiciona o DONUTS em relação a eles. A \autoref{sec:criterios} define os critérios de comparação. As seções seguintes apresentam os trabalhos em ordem decrescente de participação exigida do software: mecanismos com delimitação explícita das atualizações atômicas (\autoref{sec:rwexplicita}), mecanismos transparentes ao programador que dependem de recompilação (\autoref{sec:rwcompilador}) e mecanismos completamente transparentes ao software, que constituem os concorrentes diretos do DONUTS (\autoref{sec:rwtransparentes}). A \autoref{sec:rwmemoria} reúne os trabalhos que executam operações de recuperação no subsistema de memória, eixo em que se situa o uso de PIM pelo DONUTS, e a \autoref{sec:rwadjacentes} registra trabalhos de áreas adjacentes. Por fim, a \autoref{sec:rwsintese} sintetiza a comparação e apresenta o posicionamento do DONUTS.
+Este capítulo analisa os mecanismos de \textit{crash consistency} para memória principal não volátil e posiciona o DONUTS em relação a eles. A \autoref{sec:criterios} define os critérios de comparação. As seções seguintes apresentam os trabalhos em ordem decrescente de participação exigida do software: mecanismos baseados em software (\autoref{sec:rwexplicita}), mecanismos transparentes ao programador que dependem de recompilação (\autoref{sec:rwcompilador}) e mecanismos completamente transparentes ao software, que constituem os concorrentes diretos do DONUTS (\autoref{sec:rwtransparentes}). A \autoref{sec:rwmemoria} reúne os trabalhos que executam operações de recuperação no subsistema de memória, eixo em que se situa o uso de PIM pelo DONUTS, e a \autoref{sec:rwadjacentes} registra trabalhos de áreas adjacentes. Por fim, a \autoref{sec:rwsintese} sintetiza a comparação e apresenta o posicionamento do DONUTS.
 
 
 %=====================================================================
@@ -18,37 +18,37 @@ Este capítulo analisa os mecanismos de \textit{crash consistency} para memória
 Os trabalhos são comparados segundo os critérios abaixo, que derivam dos conceitos apresentados no \autoref{ch:Fundamentacao}.
 
 \begin{itemize}
-    \item \textbf{Participação do software.} Distinguem-se três níveis: \textit{delimitação explícita}, em que o programador delimita as atualizações atômicas por transações, anotações ou chamadas de biblioteca (\autoref{subsec:delimitacao}); \textit{transparência via compilador}, em que nenhuma anotação é exigida, mas a aplicação, as bibliotecas e o sistema operacional precisam ser recompilados; e \textit{transparência completa}, em que binários, bibliotecas e sistema operacional permanecem inalterados.
+    \item \textbf{Participação do software.} Distinguem-se os mecanismos \textit{baseados em software}, em que o programador indica os dados persistentes e delimita as atualizações atômicas por transações, anotações ou chamadas de biblioteca, e os mecanismos \textit{transparentes ao software} (\autoref{subsec:delimitacao}). Nesta tese, os mecanismos transparentes são subdivididos em dois níveis: \textit{transparência via compilador}, em que nenhuma anotação é exigida, mas a aplicação, as bibliotecas e o sistema operacional precisam ser recompilados; e \textit{transparência completa}, em que binários, bibliotecas e sistema operacional permanecem inalterados.
     \item \textbf{Técnica de consistência e delimitação das épocas.} A técnica de atualização e recuperação empregada (\autoref{sec:tecnicas}) e, nos mecanismos baseados em épocas ou regiões, o critério que as encerra (\autoref{subsec:delimitacaoepocas}).
     \item \textbf{Local da lógica de persistência.} O ponto da hierarquia em que o mecanismo é implementado: núcleo, caches, controlador de memória, módulo ou dispositivo de memória, ou o interior dos chips (\autoref{sec:pim}).
     \item \textbf{Persistência fora do caminho crítico.} Se a aplicação precisa parar durante o \textit{commit} ou a persistência (\autoref{subsec:fasesepoca}).
     \item \textbf{Tráfego e escritas adicionais.} O tráfego que o mecanismo acrescenta entre processador e memória e as escritas adicionais na NVM (\autoref{subsec:custostecnicas}).
-    \item \textbf{Domínio de persistência exigido.} Se o mecanismo depende de energia de reserva, como baterias ou capacitores, além do ADR (\autoref{subsec:dominiopersistencia}).
+    \item \textbf{Domínio de persistência exigido.} Se o mecanismo depende de energia de reserva, como baterias ou capacitores, além do ADR (\autoref{subsec:ordenacao}).
 \end{itemize}
 
 Os resultados numéricos citados neste capítulo são os relatados pelos autores de cada trabalho, com o respectivo \textit{baseline}. Como simuladores, cargas de trabalho, latências de NVM e \textit{baselines} diferem entre os artigos, esses números não são comparáveis entre si. Um mesmo mecanismo pode, inclusive, apresentar resultados diferentes conforme quem o avalia: o PPA, por exemplo, relata 2\% de \textit{overhead} em seu artigo original~\cite{zeng2023ppa} e 8,1\% na avaliação realizada pelos autores do LightWSP~\cite{zhou2024lightwsp}.
 
 
 %=====================================================================
-\section{Mecanismos com delimitação explícita} \label{sec:rwexplicita}
+\section{Mecanismos baseados em software} \label{sec:rwexplicita}
 %=====================================================================
 
-\subsection{Mecanismos em software} \label{subsec:rwsoftware}
+\subsection{Implementações em software} \label{subsec:rwsoftware}
 
-Os mecanismos em software oferecem bibliotecas, alocadores e construções transacionais sobre as quais o programador delimita as atualizações atômicas, e implementam a consistência com as técnicas da \autoref{sec:tecnicas}, impondo a ordem de persistência com instruções de gravação e barreiras (\autoref{subsec:dominiopersistencia}). Os primeiros trabalhos com memória persistente endereçável por byte exploraram \textit{shadow paging} em sistemas de arquivos~\cite{condit2009bpfs}, \textit{redo logging} em transações de memória persistente~\cite{volos2011mnemosyne} e objetos persistentes com transações~\cite{coburn2011nvheaps}. Trabalhos posteriores desacoplaram a execução da transação de sua persistência para retirar parte do custo do caminho crítico~\cite{liu2017dudetm}. Segundo o \textit{survey} de Baldassin et al., a maioria desses sistemas exige que o programador indique explicitamente os dados persistentes~\cite[p.~152:31]{baldassin2021survey}.
+Os mecanismos em software oferecem bibliotecas, alocadores e construções transacionais sobre as quais o programador delimita as atualizações atômicas, e implementam a consistência com as técnicas da \autoref{sec:tecnicas}, impondo a ordem de persistência com instruções de gravação e barreiras (\autoref{subsec:ordenacao}). Os primeiros trabalhos com memória persistente endereçável por byte exploraram \textit{shadow paging} em sistemas de arquivos~\cite{condit2009bpfs}, \textit{redo logging} em transações de memória persistente~\cite{volos2011mnemosyne} e objetos persistentes com transações~\cite{coburn2011nvheaps}. Trabalhos posteriores desacoplaram a execução da transação de sua persistência para retirar parte do custo do caminho crítico~\cite{liu2017dudetm}. Segundo o \textit{survey} de Baldassin et al., a maioria desses sistemas exige que o programador indique explicitamente os dados persistentes~\cite[p.~152:31]{baldassin2021survey}.
 
 Os trabalhos recentes dessa linha seguem em três direções. A primeira reduz o volume de \textit{log}: o CodePM substitui o \textit{log} por códigos de paridade~\cite{xu2025codepm}, e o ReCoW realiza \textit{copy-on-write} por remapeamento de endereços~\cite{wei2026recow}. A segunda obtém durabilidade a partir da memória transacional em hardware disponível comercialmente~\cite{barreto2026fur, du2025reconciling}. A terceira procura reduzir o esforço de anotação com apoio do compilador~\cite{soh2025ssapp} ou detectar erros de anotação por verificação formal~\cite{han2025robustness}. Essa última direção reforça a motivação para os mecanismos transparentes: os próprios autores desses trabalhos descrevem a anotação manual como trabalhosa e sujeita a erros~\cite{soh2025ssapp}.
 
 Há também mecanismos de \textit{checkpoint} periódico em software, que se aproximam conceitualmente do DONUTS por adotarem épocas. O ResPCT realiza \textit{checkpoints} periódicos de programas \textit{multithread} em memória persistente, mas exige que o programador posicione pontos de reinício no código~\cite{khorguani2022respct}. O Prosper combina rastreamento em hardware com cópia periódica, pelo sistema operacional, dos bytes modificados da pilha~\cite{kp2024prosper}, e o TreeSLS realiza \textit{checkpoints} de todo o estado de um sistema operacional baseado em micronúcleo~\cite{dong2025treesls}. Esses trabalhos mostram que épocas e \textit{checkpoints} são uma forma prática de obter persistência de todo o sistema, mas todos exigem software modificado.
 
-\subsection{Mecanismos assistidos por hardware} \label{subsec:rwhwassistido}
+\subsection{Implementações assistidas por hardware} \label{subsec:rwhwassistido}
 
 Nos mecanismos assistidos por hardware (\textit{hardware-assisted logging}), o hardware gera, ordena ou descarta os registros de recuperação, mas o programador continua delimitando as transações~\cite[p.~152:23]{baldassin2021survey}. O ATOM distribui um gerenciador de \textit{undo log} entre a cache L1 e o controlador de memória e retira do caminho crítico a ordenação entre o \textit{log} e os dados~\cite{joshi2017atom}. O Proteus introduz instruções para criar e gravar registros de \textit{log} e descarta, na WPQ, os registros que se tornam desnecessários antes de chegar à NVM~\cite{shin2017proteus}. O Kiln emprega uma LLC não volátil como área de preparação das transações~\cite{zhao2013kiln}, e o LAD acumula as atualizações de cada transação em \textit{buffers} persistentes no controlador de memória, dispensando o \textit{log}~\cite{gupta2019lad}.
 
-O HOOP merece nota porque se apresenta como transparente ao software de sistema. O mecanismo realiza atualizações fora do lugar no controlador de memória, com coleta de lixo periódica, mas sua interface exige que o programador delimite as regiões atômicas com as instruções \texttt{Tx\_begin} e \texttt{Tx\_end}~\cite[p.~587]{cai2020hoop}. Nesta tese, o HOOP é classificado, portanto, como mecanismo assistido por hardware com delimitação explícita, o que é coerente com a classificação do \textit{survey} de Baldassin et al.~\cite[p.~152:23]{baldassin2021survey}.
+O HOOP merece nota porque se apresenta como transparente ao software de sistema. O mecanismo realiza atualizações fora do lugar no controlador de memória, com coleta de lixo periódica, mas sua interface exige que o programador delimite as regiões atômicas com as instruções \texttt{Tx\_begin} e \texttt{Tx\_end}~\cite[p.~587]{cai2020hoop}. Nesta tese, o HOOP é classificado, portanto, como mecanismo baseado em software com implementação assistida por hardware, o que é coerente com a classificação do \textit{survey} de Baldassin et al.~\cite[p.~152:23]{baldassin2021survey}.
 % Nota ao autor: esta classificação corrige a Tab. III do SBAC-PAD 2023, que marca o HOOP como transparente, e o texto do CCPE e do SBAC-PAD, que o citam nas duas listas.
 
-Entre os trabalhos recentes, o Silo gera \textit{logs} de \textit{undo} e \textit{redo} em um \textit{buffer} com bateria no controlador de memória e evita gravá-los na NVM no caso comum; seus autores relatam redução de 76,5\% nas escritas em relação ao estado da arte~\cite{zhang2023silo}. O Hercules usa a própria cache, coberta por eADR, como \textit{redo log}, e mostra que o eADR, por si só, não garante atomicidade~\cite{ye2024hercules}. O LOAD também parte de um domínio de persistência que inclui as caches~\cite{zhou2022load}, e o ASAP mantém informações de recuperação nos controladores de memória para desfazer escritas especulativas~\cite{yadalam2022asap}. Todos esses mecanismos reduzem o custo das transações, mas mantêm a necessidade de delimitação explícita e, com ela, a classe de erros discutida na \autoref{subsec:delimitacao}.
+Entre os trabalhos recentes, o Silo gera \textit{logs} de \textit{undo} e \textit{redo} em um \textit{buffer} com bateria no controlador de memória e evita gravá-los na NVM no caso comum; seus autores relatam redução de 76,5\% nas escritas em relação ao estado da arte~\cite{zhang2023silo}. O Hercules usa a própria cache, coberta por eADR, como \textit{redo log}, e mostra que o eADR, por si só, não garante atomicidade~\cite{ye2024hercules}. O LOAD também parte de um domínio de persistência que inclui as caches~\cite{zhou2022load}, e o ASAP mantém informações de recuperação nos controladores de memória para desfazer escritas especulativas~\cite{yadalam2022asap}. Todos esses mecanismos reduzem o custo das transações, mas continuam baseados em software, exigindo que o programador delimite as transações, e mantêm, com isso, a classe de erros discutida na \autoref{subsec:delimitacao}.
 
 
 %=====================================================================
@@ -139,7 +139,7 @@ Um conjunto de trabalhos leva operações de \textit{logging}, \textit{checkpoin
 \paragraph{PAX} O PAX propõe um acelerador coerente com a cache, conectado por CXL, que intercepta as solicitações de linhas da CPU para a região persistente~\cite{bhardwaj2022pax}. Quando a CPU solicita uma linha para escrita, o acelerador lê o valor antigo da memória persistente e o registra em um \textit{undo log} organizado em épocas, de forma assíncrona. A durabilidade, porém, é garantida apenas quando a aplicação chama a função \texttt{persist()} de uma biblioteca própria, que encerra a época, e, em programas \textit{multithread}, essa chamada só pode ocorrer quando nenhuma \textit{thread} está modificando a estrutura de dados. O trabalho não apresenta implementação em hardware, apenas estimativas de desempenho.
 
 \paragraph{\textit{In-PM Hybrid Logging}} O \textit{In-PM Hybrid Logging} estende o controlador do módulo Optane para realizar \textit{undo logging} dentro do módulo e usa a WPQ persistente como \textit{redo log}, sem tráfego adicional no barramento~\cite{dong2022inpm}. Seus autores relatam vazão 59,1\% maior que a do mecanismo de \textit{logging} do estado da arte usado como comparação. O objetivo declarado é a durabilidade atômica de transações.
-% [VERIFY: descrição baseada apenas no resumo. Confirmar no texto completo se o mecanismo exige transações delimitadas pelo programador (classificação provável: delimitação explícita) e onde exatamente ocorre a cópia de undo.]
+% [VERIFY: descrição baseada apenas no resumo. Confirmar no texto completo se o mecanismo exige transações delimitadas pelo programador (classificação provável: baseado em software) e onde exatamente ocorre a cópia de undo.]
 
 \paragraph{NearPM} O NearPM integra unidades de processamento próximo aos dados ao dispositivo de memória persistente e oferece primitivas de \textit{undo logging}, \textit{checkpoint} e \textit{shadow paging} executadas nessas unidades~\cite{seneviratne2023nearpm}. A cópia dos valores antigos é feita dentro do dispositivo, de modo que apenas comandos e dados novos atravessam a interconexão. As primitivas, contudo, são acionadas por uma interface de programação integrada à biblioteca PMDK, e a coerência entre a CPU e o dispositivo é gerenciada pelo software. Avaliado em um protótipo com FPGA, o NearPM apresenta aceleração de 1,22 a 1,35 vez ponta a ponta sobre a execução apenas na CPU.
 
@@ -189,7 +189,7 @@ Essas escolhas têm custos que esta tese assume. O DONUTS exige modificações n
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.15}
 \begin{longtable}{@{}L{2.1cm}L{1.8cm}L{2.5cm}L{2.6cm}L{2.6cm}L{1.7cm}L{2.7cm}L{2.2cm}L{2.0cm}@{}}
-\caption{Comparação dos principais mecanismos de \textit{crash consistency} para memória principal não volátil. Participação do software: E = delimitação explícita; C = transparente via compilador; T = completamente transparente. ``n.i.'' indica informação não encontrada no artigo ou não verificada nesta revisão.}
+\caption[Comparação dos mecanismos de \textit{crash consistency}]{Comparação dos principais mecanismos de \textit{crash consistency} para memória principal não volátil. Participação do software: B = baseado em software; C = transparente via compilador; T = completamente transparente. ``n.i.'' indica informação não encontrada no artigo ou não verificada nesta revisão.}
 \label{tab:comparacaogeral} \\
 \toprule
 \textbf{Trabalho} & \textbf{Software} & \textbf{Técnica} & \textbf{Delimitação} & \textbf{Local da lógica} & \textbf{Sem parada no \textit{commit}} & \textbf{Tráfego adicional} & \textbf{Energia de reserva} & \textbf{Avaliação} \\
@@ -204,21 +204,21 @@ Essas escolhas têm custos que esta tese assume. O DONUTS exige modificações n
 \endfoot
 \bottomrule
 \endlastfoot
-\multicolumn{9}{@{}l}{\textit{Delimitação explícita}} \\
-ATOM~\cite{joshi2017atom} & E & \textit{undo} em hardware & transação & L1 e controlador de memória & parcial & registros de \textit{log} & n.i. & simulação \\
-Proteus~\cite{shin2017proteus} & E (ISA) & \textit{undo} em hardware & transação & núcleo e WPQ & parcial & registros de \textit{log}, parte descartada na WPQ & WPQ persistente & simulação \\
-HOOP~\cite{cai2020hoop} & E (\texttt{Tx\_begin} e \texttt{Tx\_end}) & fora do lugar, com coleta de lixo & transação & controlador de memória & parcial (\textit{flush} no fim da transação) & cópias e coleta de lixo & n.i. & simulação, 8 \textit{threads} \\
-Silo~\cite{zhang2023silo} & E & \textit{undo}+\textit{redo} no chip & transação & L1 e controlador de memória & sim & baixo no caso comum & bateria & simulação, 8 núcleos \\
-NearPM~\cite{seneviratne2023nearpm} & E (API) & \textit{undo}, \textit{checkpoint}, \textit{shadow paging} & transação ou operação & dispositivo de PM & sim & comandos e dados novos & n.i. & FPGA \\
-PAX~\cite{bhardwaj2022pax} & E (\texttt{persist()}) & \textit{undo} assíncrono por épocas & chamada \texttt{persist()} & dispositivo CXL separado & parcial (\texttt{persist()} bloqueante) & coerência e linhas modificadas & n.i. & estimativa \\
-Fanmem~\cite{chen2026fanmem} & E (transações) & \textit{log} de transações & transação & \textit{switch} CXL & sim & n.i. & n.i. & n.i. \\
+\multicolumn{9}{@{}l}{\textit{Baseados em software}} \\
+ATOM~\cite{joshi2017atom} & B & \textit{undo} em hardware & transação & L1 e controlador de memória & parcial & registros de \textit{log} & n.i. & simulação \\
+Proteus~\cite{shin2017proteus} & B (ISA) & \textit{undo} em hardware & transação & núcleo e WPQ & parcial & registros de \textit{log}, parte descartada na WPQ & WPQ persistente & simulação \\
+HOOP~\cite{cai2020hoop} & B (\texttt{Tx\_begin} e \texttt{Tx\_end}) & fora do lugar, com coleta de lixo & transação & controlador de memória & parcial (\textit{flush} no fim da transação) & cópias e coleta de lixo & n.i. & simulação, 8 \textit{threads} \\
+Silo~\cite{zhang2023silo} & B & \textit{undo}+\textit{redo} no chip & transação & L1 e controlador de memória & sim & baixo no caso comum & bateria & simulação, 8 núcleos \\
+NearPM~\cite{seneviratne2023nearpm} & B (API) & \textit{undo}, \textit{checkpoint}, \textit{shadow paging} & transação ou operação & dispositivo de PM & sim & comandos e dados novos & n.i. & FPGA \\
+PAX~\cite{bhardwaj2022pax} & B (\texttt{persist()}) & \textit{undo} assíncrono por épocas & chamada \texttt{persist()} & dispositivo CXL separado & parcial (\texttt{persist()} bloqueante) & coerência e linhas modificadas & n.i. & estimativa \\
+Fanmem~\cite{chen2026fanmem} & B (transações) & \textit{log} de transações & transação & \textit{switch} CXL & sim & n.i. & n.i. & n.i. \\
 \midrule
-\multicolumn{9}{@{}l}{\textit{Transparência via compilador}} \\
+\multicolumn{9}{@{}l}{\textit{Transparentes via compilador}} \\
 Capri~\cite{jeong2022capri} & C & \textit{undo}+\textit{redo} por escrita & até 256 escritas & L1 e controlador de memória & sim & 64~B de \textit{undo} e 64~B de \textit{redo} por escrita & bateria & simulação, 8 núcleos \\
 cWSP~\cite{zeng2024cwsp} & C & regiões idempotentes e \textit{undo} especulativo & região idempotente ($\approx$38 instr.) & núcleo e controlador de memória & sim & 8~B por escrita & WPQ com bateria & simulação, 8 núcleos \\
 LightWSP~\cite{zhou2024lightwsp} & C & \textit{redo} na WPQ & metade da WPQ ($\approx$91 instr.) & WPQ & sim & 8~B por escrita & WPQ com bateria & simulação, 8 núcleos \\
 \midrule
-\multicolumn{9}{@{}l}{\textit{Transparência completa}} \\
+\multicolumn{9}{@{}l}{\textit{Completamente transparentes}} \\
 ThyNVM~\cite{ren2015thynvm} & T & remapeamento de blocos e páginas & 10~ms ou transbordamento de tabelas & controlador de memória e DRAM & não & \textit{checkpoint} e migração de páginas & n.i. & simulação, 1 núcleo \\
 PiCL~\cite{nguyen2018picl} & T & \textit{undo} multiversão & 30M instruções & controladores de cache & sim & registros de \textit{undo} & n.i. & simulação e FPGA, multiprograma \\
 NICO~\cite{wei2019nico} & T & \textit{buffer} de persistência não volátil & 10~ms ou \textit{buffer} cheio & caminho a partir do núcleo e controlador de memória & parcial & todas as escritas pelo caminho adicional & \textit{buffer} não volátil & simulação, 8 \textit{threads} \\
@@ -241,7 +241,7 @@ ANCHOR~\cite{zhou2026anchor} & T & cópia de todas as escritas em SSD CXL & n.i.
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.15}
 \begin{longtable}{@{}L{2.2cm}L{6.1cm}L{6.1cm}@{}}
-\caption{Concorrentes diretos do DONUTS: aspectos em que cada trabalho se sobressai e aspectos em que o DONUTS se diferencia.}
+\caption[Concorrentes diretos do DONUTS]{Concorrentes diretos do DONUTS: aspectos em que cada trabalho se sobressai e aspectos em que o DONUTS se diferencia.}
 \label{tab:concorrentesdiretos} \\
 \toprule
 \textbf{Trabalho} & \textbf{Onde o trabalho se sobressai} & \textbf{Onde o DONUTS se diferencia} \\

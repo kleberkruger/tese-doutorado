@@ -1,0 +1,41 @@
+% Pseudo-LRU em árvore para um conjunto de 4 vias. Cada bit indica a subárvore
+% a ser escolhida na busca pela vítima (0 = esquerda, 1 = direita).
+% Estado em (a): após os acessos A, B, C, D, A (mesma sequência das demais figuras).
+\tikzset{
+  bit/.style={draw,thick,circle,minimum size=0.6cm,inner sep=0pt,font=\small\bfseries},
+  way/.style={draw=black!60,minimum width=0.9cm,minimum height=0.6cm,font=\small},
+  vict/.style={way,fill=red!20,font=\small\bfseries},
+  path/.style={very thick,red!70!black},
+  norm/.style={thick,black!60},
+  wl/.style={font=\scriptsize,text=black!60}
+}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \begin{scope}
+    \node[bit,draw=red!70!black] (r) at (0,0) {1};
+    \node[bit] (l) at (-1.1,-1.1) {1};
+    \node[bit,draw=red!70!black] (g) at (1.1,-1.1) {0};
+    \node[way] (w0) at (-1.65,-2.3) {A};
+    \node[way] (w1) at (-0.55,-2.3) {B};
+    \node[vict] (w2) at (0.55,-2.3) {C};
+    \node[way] (w3) at (1.65,-2.3) {D};
+    \foreach \i in {0,...,3} \node[wl,below=0pt of w\i] {via \i};
+    \draw[norm] (r) -- (l); \draw[path,->,>=Stealth] (r) -- (g);
+    \draw[norm] (l) -- (w0.north); \draw[norm] (l) -- (w1.north);
+    \draw[path,->,>=Stealth] (g) -- (w2.north); \draw[norm] (g) -- (w3.north);
+    \node[font=\footnotesize,align=center] at (0,-3.4) {(a) falha no acesso a E:\\ a vítima é C (via 2)};
+  \end{scope}
+  \begin{scope}[xshift=5.2cm]
+    \node[bit,fill=yellow!35] (r) at (0,0) {0};
+    \node[bit] (l) at (-1.1,-1.1) {1};
+    \node[bit,fill=yellow!35] (g) at (1.1,-1.1) {1};
+    \node[way] (w0) at (-1.65,-2.3) {A};
+    \node[way] (w1) at (-0.55,-2.3) {B};
+    \node[way,fill=red!20,font=\small\bfseries] (w2) at (0.55,-2.3) {E};
+    \node[way] (w3) at (1.65,-2.3) {D};
+    \foreach \i in {0,...,3} \node[wl,below=0pt of w\i] {via \i};
+    \draw[norm] (r) -- (l); \draw[norm] (r) -- (g);
+    \draw[norm] (l) -- (w0.north); \draw[norm] (l) -- (w1.north);
+    \draw[norm] (g) -- (w2.north); \draw[norm] (g) -- (w3.north);
+    \node[font=\footnotesize,align=center] at (0,-3.4) {(b) após a inserção de E:\\ bits do caminho invertidos};
+  \end{scope}
+\end{tikzpicture}

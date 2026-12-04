@@ -23,6 +23,37 @@
 \usepackage{pdflscape}
 \usepackage{array}
 \usepackage{newtx}
+\usepackage{tikz}
+\usepackage{xcolor}
+% Estilo das listagens de código C++ (cores do tema Light+ do VS Code)
+\definecolor{codekw}{HTML}{0000FF}
+\definecolor{codectl}{HTML}{AF00DB}
+\definecolor{codetype}{HTML}{267F99}
+\definecolor{codestr}{HTML}{A31515}
+\definecolor{codecmt}{HTML}{008000}
+\definecolor{codenum}{HTML}{237893}
+\lstdefinestyle{cppcolor}{
+    language=C++,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codekw},
+    morekeywords={nullptr},
+    deletekeywords={if,while,for,return,else,do,switch,case,break,continue},
+    keywordstyle=[2]\color{codectl},
+    morekeywords=[2]{if,while,for,return,else,do,switch,case,break,continue},
+    keywordstyle=[3]\color{codetype},
+    morekeywords=[3]{NVHeap,NVList,VPtr,NVPtr,List},
+    stringstyle=\color{codestr},
+    commentstyle=\color{codecmt},
+    numberstyle=\tiny\color{codenum},
+    columns=fullflexible,
+    keepspaces=true,
+    breaklines=true,
+    frame=none,
+    aboveskip=0pt,
+    xleftmargin=0pt,
+    numbers=left
+}
+\usetikzlibrary{arrows.meta,positioning,fit,decorations.pathreplacing}
 
 \begin{document}
 
@@ -153,6 +184,9 @@
     \input{2_background/pt/fundamentacao}
 %    \input{2_background/background}
     \input{3_related_work/pt/trabalhos_relacionados}
+    \input{4_donuts/pt/donuts}
+    \input{5_evaluation/pt/avaliacao}
+    \input{6_conclusion/pt/conclusao}
 
 
 % As referências:
