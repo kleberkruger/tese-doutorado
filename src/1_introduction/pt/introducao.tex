@@ -25,10 +25,10 @@ Garantir \textit{crash consistency} tem sido um desafio para os sistemas com NVM
 \begin{figure}[ht]
     \centering
     \begin{minipage}[t]{.49\linewidth}
-        \lstinputlisting[language=C++,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,linewidth=\linewidth,breaklines=true,frame=none,aboveskip=0pt,xleftmargin=0pt,label={lst:lstinputlisting21}]{1_introduction/src/software_based_code.cpp}
+        \lstinputlisting[language=C++,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,linewidth=\linewidth,breaklines=true,frame=none,aboveskip=0pt,xleftmargin=0pt,numbers=left,numberstyle=\tiny,label={lst:lstinputlisting21}]{1_introduction/src/software_based_code.cpp}
     \end{minipage}\hfill
     \begin{minipage}[t]{.49\linewidth}
-        \lstinputlisting[language=C++,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,linewidth=\linewidth,breaklines=true,frame=none,aboveskip=0pt,xleftmargin=0pt,label={lst:lstinputlisting22}]{1_introduction/src/software_transparent_code.cpp}
+        \lstinputlisting[language=C++,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,linewidth=\linewidth,breaklines=true,frame=none,aboveskip=0pt,xleftmargin=0pt,numbers=left,numberstyle=\tiny,label={lst:lstinputlisting22}]{1_introduction/src/software_transparent_code.cpp}
     \end{minipage}
     \par\medskip
     \begin{minipage}[t]{.49\linewidth}
@@ -37,7 +37,7 @@ Garantir \textit{crash consistency} tem sido um desafio para os sistemas com NVM
     \begin{minipage}[t]{.49\linewidth}
         \subcaption{Software-transparent}
     \end{minipage}
-    \caption{Examples of software-based and software-transparent implementations. The second does not require changes to the application's source code.}
+    \caption{Examples of software-based and software-transparent implementations. The second does not require changes to the application's source code. Adapted from~\cite{wei2019nico}.}
     \label{fig:softwarebasedtransparent}
 \end{figure}
 
@@ -101,7 +101,7 @@ Este documento contém \textbf{N} capítulos, sendo o primeiro esta introdução
 Os capítulos restantes estão divididos em quatro partes: fundamentação, DONUTS, avaliação e conclusão.
 %% TODO: ajustar o número de capítulos e as partes conforme a versão final.
 
-\paragraph{Fundamentação} O \autoref{ch:Background} apresenta o contexto em que esta tese foi desenvolvida.
+\paragraph{Fundamentação} O \autoref{ch:RevisaoLiteratura} apresenta o contexto em que esta tese foi desenvolvida.
 Inicia com as memórias não voláteis e o problema de \textit{crash consistency}; em seguida, apresenta as técnicas de \textit{checkpointing} e \textit{logging} e o conceito de \textit{Processing-in-Memory}.
 Por fim, discute os trabalhos relacionados, divididos entre soluções em software e em hardware, e posiciona esta tese nesse cenário.
 
