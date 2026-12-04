@@ -1,0 +1,75 @@
+% Atualização fora do lugar: (a) shadow paging / copy-on-write e (b) estrutura em log.
+% Mesmo estilo visual da figura de write-ahead logging (logging.tex).
+\definecolor{opdark}{RGB}{31,71,136}
+\definecolor{oplight}{RGB}{26,86,204}
+\tikzset{
+  opblk/.style={draw,very thick,rounded corners=3pt,minimum width=0.9cm,minimum height=0.5cm,inner sep=0pt,font=\small},
+  opnew/.style={opblk,fill=orange!35},
+  opold/.style={opblk,fill=orange!12},
+  opobs/.style={opblk,fill=black!10,text=black!45,draw=black!45},
+  opfree/.style={opblk,draw=black!35,dashed,fill=white},
+  opcell/.style={draw,thick,minimum width=0.55cm,minimum height=0.45cm,inner sep=0pt,font=\footnotesize,fill=white},
+  ophead/.style={font=\scriptsize,anchor=south},
+  ptr/.style={-{Stealth[length=5pt]},thick},
+  op1/.style={-{Stealth[length=6pt]},very thick,color=opdark},
+  op2/.style={-{Stealth[length=6pt]},very thick,color=oplight},
+  opstep/.style={circle,fill=#1,text=white,font=\scriptsize\bfseries,inner sep=1.2pt},
+  opbox/.style={draw,very thick,fill=black!4,rounded corners=1pt}
+}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % ================================================= (a) Shadow paging
+  \begin{scope}
+    \node[opbox,minimum width=7.2cm,minimum height=3.6cm] (nvm) at (3.4,-1.55) {};
+    \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (nvm.west) {NVM};
+    % raiz
+    \node[draw,very thick,fill=blue!8,font=\footnotesize,minimum width=0.9cm,minimum height=0.5cm] (root) at (0.55,-1.55) {Raiz};
+    % tabelas de mapeamento
+    \node[ophead] at (2.45,-0.2) {Tabela sombra};
+    \node[opcell] (sA) at (2.2,-0.45) {A}; \node[opcell] (sB) at (2.75,-0.45) {B};
+    \node[ophead,anchor=north] at (2.45,-2.85) {Tabela corrente};
+    \node[opcell] (cA) at (2.2,-2.6) {A}; \node[opcell] (cB) at (2.75,-2.6) {B};
+    % páginas de dados
+    \node[opold] (A0) at (5.0,0.0) {A0};
+    \node[opold] (B0) at (5.0,-1.2) {B0};
+    \node[opnew] (A1) at (5.0,-2.6) {A1};
+    % ponteiros das tabelas
+    \draw[ptr] (sA.east) to[out=0,in=180] (A0.west);
+    \draw[ptr] (sB.east) to[out=-10,in=180] (B0.west);
+    \draw[ptr] (cA.east) to[out=0,in=180] (A1.west);
+    \draw[ptr] (cB.east) to[out=10,in=200] (B0.south west);
+    % raiz: antes (sólido) e depois da troca (tracejado)
+    \draw[ptr] (root.north) |- ([xshift=-2pt]sA.west);
+    \draw[op2,dashed] (root.south) |- ([xshift=-2pt]cA.west);
+    % (1) cópia da página e modificação
+    \draw[op1] (A0.east) to[out=-30,in=30] (A1.east);
+    \node[font=\scriptsize,align=center] at (5.0,-1.9) {cópia e\\modificação};
+    \node[opstep=opdark] at (6.05,-0.7) {1};
+    \node[opstep=oplight] at (0.25,-2.35) {2};
+    \node[font=\scriptsize,anchor=south] at (1.35,-2.6) {troca atômica};
+    \node[font=\footnotesize\bfseries] at (3.4,-3.75) {(a) \textit{Shadow paging}};
+  \end{scope}
+  % ================================================= (b) Estrutura em log
+  \begin{scope}[xshift=8.1cm]
+    \node[opbox,minimum width=7.2cm,minimum height=3.6cm] (nvm) at (3.4,-1.55) {};
+    \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (nvm.west) {NVM};
+    % índice
+    \node[ophead] at (1.0,-0.2) {Índice};
+    \node[opcell] (iA) at (0.75,-0.45) {A}; \node[opcell] (iB) at (1.3,-0.45) {B};
+    % área de log
+    \foreach \t/\st/\n [count=\i from 0] in {A0/opobs/l0, B0/opold/l1, A1/opnew/l2, {}/opfree/l3, {}/opfree/l4} {
+      \node[\st] (\n) at (0.85+\i*1.2,-2.6) {\t};
+    }
+    \node[font=\scriptsize,text=black!55,anchor=north] at (l0.south) {obsoleto};
+    \node[font=\scriptsize] at (3.05,-3.15) {Área de \textit{log}};
+    \node[font=\scriptsize,anchor=north] at ($(l3.south)!0.5!(l4.south)$) {espaço livre};
+    % (1) anexação da nova versão ao final do log
+    \draw[op1] (4.1,-1.25) node[above,font=\scriptsize,text=black,align=center] {nova versão} -- (l2.north east);
+    \node[opstep=opdark] at (4.25,-1.85) {1};
+    % (2) índice passa a apontar para a versão mais recente
+    \draw[ptr,color=oplight,very thick] (iA.south) to[out=-80,in=110] (l2.north);
+    \draw[ptr] (iB.south) to[out=-70,in=90] (l1.north);
+    \draw[ptr,black!40,dashed] ([xshift=-6pt]iA.south) to[out=-100,in=90] (l0.north);
+    \node[opstep=oplight] at (2.35,-1.2) {2};
+    \node[font=\footnotesize\bfseries] at (3.4,-3.75) {(b) Estrutura em \textit{log}};
+  \end{scope}
+\end{tikzpicture}

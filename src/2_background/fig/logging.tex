@@ -1,0 +1,96 @@
+% Esquemas de write-ahead logging, redesenhados a partir das figuras de Kruger et al.
+% (SBAC-PAD/WSCAD), com o controlador de memória explícito no caminho dos dados.
+\definecolor{lgdark}{RGB}{31,71,136}
+\definecolor{lglight}{RGB}{26,86,204}
+\tikzset{
+  lgblk/.style={draw,very thick,rounded corners=3pt,minimum width=0.9cm,minimum height=0.5cm,inner sep=0pt,font=\small},
+  lgnew/.style={lgblk,fill=orange!35},
+  lgold/.style={lgblk,fill=orange!12},
+  lgpair/.style={lgblk,minimum width=1.0cm,font=\scriptsize,fill=orange!22},
+  lgcache/.style={draw,very thick,minimum width=5.2cm,minimum height=1.05cm},
+  lgmc/.style={draw,very thick,fill=blue!8,minimum width=5.2cm,minimum height=0.55cm,font=\footnotesize},
+  lgnvm/.style={draw,very thick,fill=black!6,minimum width=5.2cm,minimum height=1.55cm},
+  lgreg/.style={draw,thick,fill=black!14,minimum width=2.6cm,minimum height=1.05cm},
+  a1/.style={-{Stealth[length=6pt]},very thick,color=lgdark},
+  a2/.style={-{Stealth[length=6pt]},very thick,color=lglight},
+  lgstep/.style={circle,fill=#1,text=white,font=\scriptsize\bfseries,inner sep=1.2pt},
+  lglbl/.style={font=\scriptsize}
+}
+% Estrutura comum: #1 = rótulo da região de log
+\newcommand{\lgbase}[1]{%
+  \node[lgcache] (cache) at (2.6,0) {};
+  \node[anchor=north west,font=\footnotesize,align=left] at (cache.north west) {Remoções};
+  \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (cache.west) {Cache};
+  \node[lgnvm] (nvm) at (2.6,-3.35) {};
+  \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (nvm.west) {NVM};
+  \node[lgreg] (real) at (1.3,-3.6) {};
+  \node[lgreg] (logr) at (3.9,-3.6) {};
+  \node[lglbl,anchor=south] at (real.south) {Endereços originais};
+  \node[lglbl,anchor=south] at (logr.south) {#1};
+}
+\newcommand{\lgmc}{\node[lgmc] (mc) at (2.6,-1.5) {Controlador de memória};}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % ------------------------------------------------ (a) Redo logging
+  \begin{scope}
+    \lgbase{\textit{Redo buffer}}
+    \lgmc
+    \node[lgnew] (ca) at (3.3,0) {A1};  \node[lgnew] (cb) at (4.45,0) {B1};
+    \node[lgold] (ra) at (0.75,-3.4) {A0}; \node[lgold] (rb) at (1.85,-3.4) {B0};
+    \node[lgnew] (la) at (3.35,-3.4) {A1}; \node[lgnew] (lb) at (4.45,-3.4) {B1};
+    % (1) remoções gravadas no redo buffer
+    \draw[a1] (ca.south) -- (ca.south |- 0,-1.225);
+    \draw[a1] (cb.south) -- (cb.south |- 0,-1.225);
+    \draw[a1] ([xshift=-6pt]la.north |- 0,-1.775) -- ([xshift=-6pt]la.north);
+    \draw[a1] ([xshift=-6pt]lb.north |- 0,-1.775) -- ([xshift=-6pt]lb.north);
+    % (2) após o commit, o buffer é aplicado aos endereços originais
+    \draw[a2] ([xshift=8pt]la.north) -- ([xshift=8pt]la.north |- 0,-1.775);
+    \draw[a2] ([xshift=8pt]lb.north) -- ([xshift=8pt]lb.north |- 0,-1.775);
+    \draw[a2] (ra.north |- 0,-1.775) -- (ra.north);
+    \draw[a2] (rb.north |- 0,-1.775) -- (rb.north);
+    \node[lgstep=lgdark] at (3.9,-0.85) {1};
+    \node[lgstep=lglight] at (2.6,-2.35) {2};
+    \node[font=\footnotesize\bfseries] at (2.6,-4.6) {(a) \textit{Redo logging}};
+  \end{scope}
+  % ------------------------------------------------ (b) Undo logging
+  \begin{scope}[xshift=5.8cm]
+    \lgbase{\textit{Undo log}}
+    \lgmc
+    \node[lgnew] (ca) at (3.3,0) {A1};  \node[lgnew] (cb) at (4.45,0) {B1};
+    \node[lgnew] (ra) at (0.75,-3.4) {A1}; \node[lgnew] (rb) at (1.85,-3.4) {B1};
+    \node[lgold] (la) at (3.35,-3.4) {A0}; \node[lgold] (lb) at (4.45,-3.4) {B0};
+    % (1) valores antigos lidos dos endereços originais e gravados no log
+    \draw[a2] ([xshift=-6pt]ra.north) -- ([xshift=-6pt]ra.north |- 0,-1.775);
+    \draw[a2] ([xshift=-6pt]rb.north) -- ([xshift=-6pt]rb.north |- 0,-1.775);
+    \draw[a2] (la.north |- 0,-1.775) -- (la.north);
+    \draw[a2] (lb.north |- 0,-1.775) -- (lb.north);
+    % (2) remoções gravadas nos endereços originais
+    \draw[a1] (ca.south) -- (ca.south |- 0,-1.225);
+    \draw[a1] (cb.south) -- (cb.south |- 0,-1.225);
+    \draw[a1] ([xshift=6pt]ra.north |- 0,-1.775) -- ([xshift=6pt]ra.north);
+    \draw[a1] ([xshift=6pt]rb.north |- 0,-1.775) -- ([xshift=6pt]rb.north);
+    \node[lgstep=lglight] at (2.6,-2.35) {1};
+    \node[lgstep=lgdark] at (3.9,-0.85) {2};
+    \node[font=\footnotesize\bfseries] at (2.6,-4.6) {(b) \textit{Undo logging}};
+  \end{scope}
+  % ------------------------------------------------ (c) Undo+redo logging
+  \begin{scope}[xshift=11.6cm]
+    \lgbase{\textit{Log} (antigo/novo)}
+    \lgmc
+    \node[lgnew] (ca) at (3.3,0) {A1};  \node[lgnew] (cb) at (4.45,0) {B1};
+    \node[lgnew] (ra) at (0.75,-3.4) {A1}; \node[lgnew] (rb) at (1.85,-3.4) {B1};
+    \node[lgpair] (la) at (3.35,-3.4) {A0/A1}; \node[lgpair] (lb) at (4.45,-3.4) {B0/B1};
+    % (1) registro com valor antigo e novo
+    \draw[a2] ([xshift=-6pt]ra.north) -- ([xshift=-6pt]ra.north |- 0,-1.775);
+    \draw[a2] ([xshift=-6pt]rb.north) -- ([xshift=-6pt]rb.north |- 0,-1.775);
+    \draw[a2] (la.north |- 0,-1.775) -- (la.north);
+    \draw[a2] (lb.north |- 0,-1.775) -- (lb.north);
+    % (2) remoções gravadas nos endereços originais
+    \draw[a1] (ca.south) -- (ca.south |- 0,-1.225);
+    \draw[a1] (cb.south) -- (cb.south |- 0,-1.225);
+    \draw[a1] ([xshift=6pt]ra.north |- 0,-1.775) -- ([xshift=6pt]ra.north);
+    \draw[a1] ([xshift=6pt]rb.north |- 0,-1.775) -- ([xshift=6pt]rb.north);
+    \node[lgstep=lglight] at (2.6,-2.35) {1};
+    \node[lgstep=lgdark] at (3.9,-0.85) {2};
+    \node[font=\footnotesize\bfseries] at (2.6,-4.6) {(c) \textit{Undo+redo logging}};
+  \end{scope}
+\end{tikzpicture}
