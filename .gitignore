@@ -44,3 +44,5 @@ src/logo-unicamp-eps-converted-to.pdf
 *.swo
 *~
 .DS_Store
+
+database
