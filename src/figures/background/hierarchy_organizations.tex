@@ -5,8 +5,8 @@
   cachebox/.style={draw,thick,rounded corners=1pt,font=\scriptsize,minimum width=1.5cm,minimum height=0.35cm,fill=white},
   dram/.style={hbox,fill=yellow!35,minimum width=2.2cm},
   nvm/.style={hbox,fill=red!20,minimum width=2.2cm},
-  disk/.style={hbox,fill=black!10,minimum width=2.6cm},
-  diskl/.style={hbox,draw=black!35,text=black!55,fill=black!3,minimum width=2.6cm},
+  disk/.style={hbox,minimum height=1cm,inner ysep=1pt,fill=black!10,minimum width=2.6cm},
+  diskl/.style={hbox,minimum height=1cm,inner ysep=1pt,draw=black!35,text=black!55,fill=black!3,minimum width=2.6cm},
   lbl/.style={font=\scriptsize,anchor=north west},
   bus/.style={<->,>=Stealth,thick},
   busl/.style={<->,>=Stealth,thick,draw=black!40},
@@ -19,7 +19,7 @@
     \node[cachebox] at (0,-0.2) {Cache};
     \node[dram,minimum height=1.1cm] (m) at (0,-2.1) {DRAM};
     \node[lbl] at (0.08,-2.68) {Memória principal};
-    \node[disk] (d) at (0,-4.1) {Disco};
+    \node[disk] (d) at (0,-4.0) {Dispositivo de\\armazenamento};
     \node[font=\scriptsize,anchor=north] at (0,-4.5) {Memória secundária};
     \draw[bus] (cpu.south) -- (m.north);
     \draw[bus] (m.south) -- (d.north);
@@ -31,7 +31,7 @@
     \node[cachebox] at (0,-0.2) {Cache};
     \node[nvm,minimum height=1.1cm] (m) at (0,-2.1) {NVM};
     \node[lbl] at (0.08,-2.68) {Memória principal};
-    \node[diskl] (d) at (0,-4.1) {Disco};
+    \node[diskl] (d) at (0,-4.0) {Dispositivo de\\armazenamento};
     \node[font=\scriptsize,anchor=north,text=black!55] at (0,-4.5) {Memória secundária};
     \draw[bus] (cpu.south) -- (m.north);
     \draw[busl] (m.south) -- (d.north);
@@ -44,7 +44,7 @@
     \node[dram,minimum height=0.5cm] (m1) at (0,-1.75) {DRAM};
     \node[nvm,minimum height=0.6cm,below=0.15cm of m1] (m2) {NVM};
     \node[lbl] at (0.08,-2.78) {Memória principal};
-    \node[diskl] (d) at (0,-4.1) {Disco};
+    \node[diskl] (d) at (0,-4.0) {Dispositivo de\\armazenamento};
     \node[font=\scriptsize,anchor=north,text=black!55] at (0,-4.5) {Memória secundária};
     \draw[bus] (cpu.south) -- (m1.north);
     \draw[busl] (m2.south) -- (d.north);
@@ -57,7 +57,7 @@
     \node[dram,minimum width=1.15cm,inner xsep=0pt,minimum height=0.7cm] (m1) at (-0.65,-2.1) {DRAM};
     \node[nvm,minimum width=1.15cm,inner xsep=0pt,minimum height=0.7cm,right=0.15cm of m1] (m2) {NVM};
     \node[font=\scriptsize,anchor=west,align=left] at ([xshift=2pt]m2.east) {Memória\\principal};
-    \node[diskl] (d) at (0,-4.1) {Disco};
+    \node[diskl] (d) at (0,-4.0) {Dispositivo de\\armazenamento};
     \node[font=\scriptsize,anchor=north,text=black!55] at (0,-4.5) {Memória secundária};
     \draw[thick] (cpu.south) -- (0,-1.15);
     \draw[thick,->,>=Stealth] (0,-1.15) -| (m1.north);

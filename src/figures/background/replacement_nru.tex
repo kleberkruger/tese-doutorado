@@ -1,0 +1,21 @@
+% NRU com um bit de referência por linha (mesma sequência das demais figuras).
+\tikzset{
+  rway/.style={draw=black!60,minimum width=1.0cm,minimum height=0.6cm,font=\small},
+  rrpv/.style={font=\footnotesize,text=black!70},
+  rvict/.style={rway,draw=red!70!black,very thick},
+  rins/.style={rway,fill=red!20,font=\small\bfseries},
+  rstep/.style={font=\footnotesize,anchor=east,align=right}
+}
+\begin{tikzpicture}[x=1.7cm,y=1cm]
+  \newcommand{\linha}[3]{% #1: y; #2: lista bloco/rrpv/estilo; #3: rótulo
+    \node[rstep] at (-0.45,#1) {#3};
+    \foreach \b/\v/\s [count=\i from 0] in {#2} {
+      \node[\s] (n\i) at (\i,#1) {\b};
+      \node[rrpv,anchor=west] at (\i+0.31,#1) {\v};
+    }
+  }
+  \foreach \i in {0,...,3} \node[font=\scriptsize,text=black!60] at (\i,0.6) {via \i};
+  \linha{0}{A/0/rway, B/0/rway, C/0/rway, D/0/rway}{(1) após o acesso a D:\\ todos os bits são desligados}
+  \linha{-1.2}{A/1/rway, B/0/rvict, C/0/rway, D/0/rway}{(2) após o acerto em A, falha em E;\\ vítima: B, a primeira com bit 0}
+  \linha{-2.4}{A/1/rway, E/1/rins, C/0/rway, D/0/rway}{(3) E é inserido\\ com o bit ligado}
+\end{tikzpicture}
