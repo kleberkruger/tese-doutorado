@@ -1,0 +1,115 @@
+%! Author = kleberkruger
+%! Date = 03/12/26
+
+
+\chapter{Introduction}\label{ch:Introducao}
+
+% -----------------------------------------------------------------------------
+% Context: memory demand and the emergence of NVMs
+% -----------------------------------------------------------------------------
+The growing demand for data-intensive applications has driven a profound transformation in the architecture of computing systems~\cite{mutlu2025memorycentric, mutlu2024iedm}. Application domains such as artificial intelligence, machine learning, in-memory databases, big data processing, scientific computing, and cloud services require increasingly large memory capacities, high bandwidth, low latency, and greater energy efficiency~\cite{gholami2024aimemorywall, patel2024splitwise, pan2024vectordb, zhong2024cxltiers}. This scenario has exposed important limitations of traditional architectures based exclusively on DRAM, motivating the development of new technologies capable of meeting the demands of modern computing systems~\cite{mutlu2025memorycentric, dassharma2024cxl, wang2026disaggregated}.
+
+In this context, Non-Volatile Memory (NVM) has emerged as one of the leading candidates for the next generation of the memory hierarchy. Unlike volatile memories, NVMs retain their contents even after power loss and offer access latencies close to those of DRAM and significantly lower than those of secondary storage devices, in addition to high density and lower energy consumption. Technologies such as Phase Change Memory (PCM), Spin-Transfer Torque RAM (STT-RAM), Resistive RAM (ReRAM), and Intel Optane DC Persistent Memory (3D XPoint) have shown continuous progress, bringing their latencies closer to those of DRAM while increasing their capacity and energy efficiency. Among these technologies, magnetoresistive memories, such as STT-MRAM and SOT-MRAM, stand out: prototypes have already achieved access times of only a few nanoseconds, shorter than those of a DRAM device~\cite{renesas2024isscc, huang2025sotmram}.
+
+Incorporating these devices into the memory hierarchy allows persistent data to be accessed directly through load/store operations, eliminating serialization/deserialization and frequent data transfers between main memory and secondary storage~\cite{wei2020cchl}. In in-memory databases, for example, native persistence reduces recovery time after failures, since data structures no longer need to be completely rebuilt. In cloud environments, services can restart more quickly by preserving part of the state previously stored in memory. In artificial intelligence applications, whose models often occupy hundreds of gigabytes, high-capacity persistent memories can reduce model loading times and accelerate server recovery after failures~\cite{fu2024serverlessllm, kwon2023trainingcxl}.
+
+% -----------------------------------------------------------------------------
+% Problem: crash consistency
+% -----------------------------------------------------------------------------
+This persistence, however, introduces a challenge that does not exist in systems based exclusively on volatile memory. In traditional architectures, an unexpected failure simply discards the contents of main memory. When memory is persistent, by contrast, a failure may interrupt in-progress updates and leave data structures permanently inconsistent. Consider, for example, an update that modifies multiple cache lines: if the system fails after only some of these lines have been persisted, the data structure will remain inconsistent even after the machine restarts~\cite{joshi2017atom}. This problem, known as crash consistency, is one of the main obstacles to the adoption of NVM as main memory.
+
+%% Include a figure illustrating an inconsistent update???
+
+Ensuring crash consistency has been a challenge for NVM-based systems. Modifications to persistent data must be performed atomically; that is, either all writes of an update complete successfully or none of them takes effect. Early work proposed software libraries based on transactional semantics, but these imposed significant restrictions on usability and performance. Subsequent work introduced hardware mechanisms to reduce this cost. Despite these advances, the proposed solutions typically suffer from three limitations. First, many are not software-transparent: they require applications to be written according to specific programming models, usually based on transactional memory, which restricts the use of NVM to those applications (\autoref{fig:softwarebasedtransparent}). Second, several perform persistence operations on the critical path of execution, increasing the latency perceived by applications. Third, in addition to the application's regular writes, consistency mechanisms must also write recovery data to NVM. This substantially increases the number of writes, intensifies memory bandwidth usage, and degrades the performance of memory-intensive applications (\autoref{fig:proposeothersvsdonuts}).
+
+\begin{figure}[ht]
+    \centering
+    \begin{minipage}[t]{.49\linewidth}
+        \lstinputlisting[style=cppcolor,linewidth=\linewidth,label={lst:lstinputlisting21}]{code/introduction/software_based_code.cpp}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{.49\linewidth}
+        \lstinputlisting[style=cppcolor,linewidth=\linewidth,label={lst:lstinputlisting22}]{code/introduction/software_transparent_code.cpp}
+    \end{minipage}
+    \par\medskip
+    \begin{minipage}[t]{.49\linewidth}
+        \subcaption{Software-based}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{.49\linewidth}
+        \subcaption{Software-transparent}
+    \end{minipage}
+    \caption[Software-based and software-transparent implementations]{Examples of software-based and software-transparent implementations. The second does not require changes to the application's source code. Adapted from~\cite{wei2019nico}.}
+    \label{fig:softwarebasedtransparent}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \begin{subfigure}{0.35\textwidth}
+        \centering
+        \includegraphics[height=7cm]{figures/introduction/others_propose}
+        \caption{Other mechanisms}
+        \label{Fig:ProposeOthers}
+    \end{subfigure}
+    \begin{subfigure}{0.35\textwidth}
+        \centering
+        \includegraphics[height=7cm]{figures/introduction/donuts_propose}
+        \caption{DONUTS}
+        \label{Fig:ProposeDonuts}
+    \end{subfigure}
+    \caption[Previous crash consistency mechanisms and DONUTS]{Previous crash consistency mechanisms and the DONUTS method using PIM.}
+    \label{fig:proposeothersvsdonuts}
+\end{figure}
+
+In this context, at least two questions arise:
+\begin{enumerate}
+    \item How can crash consistency be guaranteed in a software-transparent manner, without placing persistence operations on the critical path of execution?
+    \item How can the volume of writes and the processor--memory traffic generated by consistency mechanisms be reduced?
+\end{enumerate}
+
+The answer to these questions may lie in combining hardware checkpointing with Processing-in-Memory (PIM). By executing operations close to the data, PIM reduces data movement between the processor and memory, which accounts for a substantial portion of the execution time and energy consumption of current systems~\cite{boroumand2018google, mutlu2025memorycentric}. The approach has already been implemented in commercial hardware~\cite{lee2021pim, gomezluna2022benchmarking} and has been successfully applied to databases~\cite{kang2022pimtree}, graph processing~\cite{cai2024pimpam}, and language model inference~\cite{park2024attacc, heo2024neupims}. Its use to reduce the cost of crash consistency mechanisms, however, remains underexplored. Exploiting this potential requires determining which persistence operations can be offloaded to memory and when to execute them, without requiring software modifications.
+
+
+\section{Contributions}\label{sec:Contribuicoes}
+
+The main contribution of this thesis is DONUTS (DON't paUse The perSistence), a hardware mechanism that guarantees crash consistency transparently to software in NVM-based systems. DONUTS was developed in four stages, each addressing a limitation of the previous one. First, we integrated checkpoints into the cache replacement policy. Next, we offloaded logging operations to memory through PIM. Then, we reduced the number of unnecessary log records. Finally, we combined the two resulting logging strategies into a policy that selects, in each epoch, the one best suited to the memory region currently being executed.
+
+\begin{enumerate}[label=\Alph*)]
+    \item \textbf{Checkpoints integrated into the cache replacement policy.} In the first stage, we evaluated whether checkpoints could be delimited by cache replacement policy events rather than by fixed intervals. To this end, we proposed the LRU-R (Least Recently Used Read) policy, which prioritizes the eviction of clean blocks and keeps dirty blocks in the cache for longer. This integration produces epochs with dynamic intervals and allows data to be persisted asynchronously through group commit. The results validated the hypothesis: delimiting checkpoints through the replacement policy did not degrade application performance. This stage was published in:
+    \begin{itemize}
+        \item Kleber Kruger, Rodolfo Azevedo, and Ricardo Pannain. DONUTS: Um Eficiente Método de \textit{Checkpointing} em Memórias Não Voláteis. In \textit{Anais do XXII Simpósio em Sistemas Computacionais de Alto Desempenho (SSCAD)}, pages 120--131, 2021.
+    \end{itemize}
+
+    \item \textbf{Logging via PIM.} In the second stage, we offloaded logging operations from the processor to memory through PIM. In this version, recovery records are generated when data is read, a strategy we later named Logging-on-Read (LoR). As a result, log records no longer travel between the processor and memory, which reduces bandwidth demand on the bus. To the best of our knowledge, DONUTS is the first software-transparent checkpointing mechanism for non-volatile main memory to perform undo logging operations within the memory chips themselves: log banks are added to each chip and triggered by extended DDR commands, so that log data does not traverse the processor--memory bus. Prior and contemporaneous work had already moved recovery operations into the memory subsystem, but at other points in the hierarchy, such as module controllers, CXL devices, and switches, and generally through explicit interfaces (\autoref{sec:rwmemoria}). Compared with PiCL, the best-performing mechanism at the time, DONUTS reduced NVM writes by 50.6\% and incurred an execution time overhead of 1.8\%, versus 5.65\% for PiCL. This stage was published in:
+    \begin{itemize}
+        \item Kleber Kruger, Ricardo Pannain, and Rodolfo Azevedo. DONUTS: An Efficient Method for Checkpointing in Non-Volatile Memories. \textit{Concurrency and Computation: Practice and Experience}, 35(18):e7574, 2023.
+    \end{itemize}
+
+    \item \textbf{Logging-on-Write.} In the third stage, we observed that the LoR strategy generates records for all data that is read, including data that is never modified. These unnecessary records consume internal memory bandwidth and energy, in addition to reducing the lifetime of the device. We therefore proposed the Logging-on-Write (LoW) strategy, which defers logging to the commit phase of the epoch and records only the data that has actually been modified. In multi-core applications, LoW reduced log writes by 42\% and energy consumption by 33\% on average, while maintaining the performance of the original DONUTS. This stage was published in:
+    \begin{itemize}
+        \item Kleber Kruger, Ricardo Pannain, and Rodolfo Azevedo. Using Logging-on-Write to Improve Non-Volatile Memory Checkpoints via Processing-in-Memory. In \textit{IEEE 35th International Symposium on Computer Architecture and High Performance Computing (SBAC-PAD)}, pages 68--77, 2023.
+    \end{itemize}
+
+    \item \textbf{Hybrid policy.} The LoR and LoW strategies exhibit distinct behaviors: LoR logs data during the execution of the epoch, whereas LoW defers logging to the commit phase. Neither is the best choice in every situation: LoR tends to favor performance, whereas LoW reduces memory writes.
+% [AUTHOR_INPUT: confirm and elaborate on the trade-off. In SBAC-PAD 2023, LoW maintained the performance of LoR; the performance advantage of LoR must be supported by the new results.]
+    In the final stage, we proposed a hybrid policy that combines the advantages of both strategies. An Epoch Predictor estimates, in each epoch, which strategy is likely to be more advantageous for the memory region currently being executed, and then applies it. In this way, DONUTS retains the performance of LoR and the low rate of unnecessary writes of LoW
+% [DATA_NEEDED: results of the hybrid policy (performance, log writes, and energy relative to LoR, LoW, and PiCL), from the author's spreadsheets.]
+% [AUTHOR_INPUT: publication status of the hybrid policy (in preparation, submitted, or published) and corresponding reference.]
+\end{enumerate}
+
+
+\section{Thesis Organization} \label{sec:Organizacao}
+
+In addition to this introduction, this thesis comprises five further chapters.
+
+\begin{itemize}
+
+    \item \autoref{ch:Fundamentacao} presents the concepts on which this thesis builds: the memory hierarchy and cache replacement policies, non-volatile memories and their use as main memory, the crash consistency problem, persistence ordering and update and recovery techniques, epoch-based checkpointing, and Processing-in-Memory.
+
+    \item \autoref{ch:TrabalhosRelacionados} analyzes the crash consistency mechanisms proposed in the literature, with emphasis on software-transparent mechanisms and on those that perform recovery operations in the memory subsystem, and positions DONUTS relative to them.
+
+    \item \autoref{ch:DONUTS} describes the DONUTS architecture and its implementation: the integration of checkpointing into the cache replacement policy, the formation of dynamic epochs, the use of PIM, the LoR and LoW strategies, and the adaptive hybrid policy.
+
+    \item \autoref{ch:Evaluation} presents the evaluation methodology and parameters and discusses the results obtained, comparing DONUTS with other crash consistency mechanisms.
+
+    \item Finally, \autoref{ch:Conclusion} presents the conclusions of this thesis and directions for future work.
+
+\end{itemize}
