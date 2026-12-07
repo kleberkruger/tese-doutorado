@@ -1,0 +1,38 @@
+% Integração de pilhas HBM e HBF ao processador (corte lateral, fora de escala).
+\begin{tikzpicture}[
+    font=\footnotesize,
+    camada/.style={draw, minimum width=3cm, minimum height=0.45cm, inner sep=0pt},
+    dram/.style={camada, fill=blue!12},
+    nand/.style={camada, fill=orange!25},
+    base/.style={camada, fill=gray!30},
+    tsv/.style={densely dashed, gray!70!black}
+]
+    % Encapsulamento e interposer
+    \draw[fill=gray!8] (-1.9,-1.05) rectangle (10.9,-0.55);
+    \node at (4.5,-0.8) {Substrato do encapsulamento};
+    \draw[fill=gray!18] (-1.7,-0.55) rectangle (10.7,-0.05);
+    \node at (4.5,-0.3) {Interposer de silício};
+
+    % Pilha HBM
+    \node[base] at (0,0.2) {\textit{Die} lógico};
+    \foreach \y in {0.7,1.2,1.7,2.2} \node[dram] at (0,\y) {DRAM};
+    \node at (0,2.75) {\textbf{Pilha HBM}};
+
+    % Processador
+    \node[draw, fill=green!12, minimum width=3.6cm, minimum height=1.1cm] at (4.5,0.52) {Processador ou GPU};
+
+    % Pilha HBF
+    \node[base] at (9,0.2) {\textit{Die} lógico};
+    \foreach \y in {0.7,1.2,1.7,2.2} \node[nand] at (9,\y) {NAND};
+    \node at (9,2.75) {\textbf{Pilha HBF}};
+
+    % TSVs
+    \foreach \x in {-1.2,-0.9,0.9,1.2,7.8,8.1,9.9,10.2}
+        \draw[tsv] (\x,0.43) -- (\x,2.42);
+    \draw[-{Stealth[length=2mm]}] (3.3,1.9) node[right] {TSVs} -- (1.25,1.9);
+    \draw[-{Stealth[length=2mm]}] (4.45,1.9) -- (7.75,1.9);
+
+    % Interconexões
+    \draw[{Stealth[length=2mm]}-{Stealth[length=2mm]}, thick] (1.5,0.2) -- (2.7,0.2);
+    \draw[{Stealth[length=2mm]}-{Stealth[length=2mm]}, thick] (6.3,0.2) -- (7.5,0.2);
+\end{tikzpicture}

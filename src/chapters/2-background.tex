@@ -1,44 +1,36 @@
 \chapter{Fundamentação Teórica} \label{ch:Fundamentacao}
 
-% Organização deste capítulo: cada seção usa apenas conceitos definidos nas anteriores.
-% 2.1 Hierarquia de memória -> 2.2 NVM como memória principal -> 2.3 Crash consistency
-% -> 2.4 Técnicas de consistência -> 2.5 Checkpointing por épocas -> 2.6 PIM.
-% Este capítulo não cataloga nem avalia trabalhos: cada conceito usa no máximo um ou dois exemplos.
-% A análise dos trabalhos relacionados está no Capítulo 3 (\autoref{ch:TrabalhosRelacionados}).
-
-Este capítulo apresenta os conceitos necessários para compreender o problema tratado nesta tese e a solução proposta. A \autoref{sec:hierarquia} revisa a organização da hierarquia de memória, as formas de integrar a NVM a essa hierarquia, o funcionamento das caches e as principais políticas de substituição. A \autoref{sec:nvm} descreve as memórias não voláteis e o seu uso como memória principal. A \autoref{sec:crashconsistency} define \textit{crash consistency}, o modelo de falhas adotado e as formas de delimitar as atualizações atômicas. A \autoref{sec:tecnicas} apresenta a ordenação da persistência e as técnicas de atualização e recuperação, e a \autoref{sec:epocas} descreve o \textit{checkpointing} baseado em épocas, sobre o qual o DONUTS é construído. Por fim, a \autoref{sec:pim} apresenta os conceitos de \textit{Processing-in-Memory}.
+Este capítulo apresenta os conceitos necessários para compreender o problema tratado nesta tese e a solução proposta. A \autoref{sec:HierarquiaMemoria} revisa a organização da hierarquia de memória, as formas de integrar a NVM a essa hierarquia, o funcionamento das caches e as principais políticas de substituição. A \autoref{sec:HBMeHBF} apresenta as memórias empilhadas de alta largura de banda, formadas por DRAM, \textit{flash} ou NVM\@. A \autoref{sec:nvm} descreve as memórias não voláteis e o seu uso como memória principal. A \autoref{sec:crashconsistency} define \textit{crash consistency}, o modelo de falhas adotado e as formas de delimitar as atualizações atômicas. A \autoref{sec:tecnicas} apresenta a ordenação da persistência e as técnicas de atualização e recuperação, e a \autoref{sec:epocas} descreve o \textit{checkpointing} baseado em épocas, sobre o qual o DONUTS é construído. Por fim, a \autoref{sec:pim} apresenta os conceitos de \textit{Processing-in-Memory}.
 
 
 %=====================================================================
-
-
-\section{Hierarquia de memória e caches} \label{sec:hierarquia}
+\section{Hierarquia de memória e caches} \label{sec:HierarquiaMemoria}
 %=====================================================================
 
 As tecnologias de memória disponíveis oferecem compromissos distintos entre latência, capacidade e custo por bit: as mais rápidas são também as mais caras e, por isso, as de menor capacidade. A hierarquia de memória organiza essas tecnologias em níveis, de modo que os níveis mais próximos do processador sejam pequenos e rápidos, e os mais distantes, grandes e lentos. Como os programas exibem localidade temporal e espacial, a maior parte dos acessos é atendida pelos níveis superiores, e o sistema se aproxima da velocidade do nível mais rápido com a capacidade do nível mais lento~\cite{hennessy2019ca}.
 
 Desde os primeiros computadores, essa organização distingue dois níveis de memória com características tecnológicas contrastantes~\cite[p.~152:4]{baldassin2021survey}. A memória primária, ou memória principal, tem baixa latência de acesso, mas capacidade relativamente pequena e custo por bit elevado; é a única conectada diretamente ao processador, por meio do barramento de memória. A memória secundária, ou armazenamento externo, oferece grande capacidade a um custo por bit menor, mas com latência muito maior, e é conectada a um barramento de entrada e saída mais lento. A distinção mais relevante para esta tese é que a memória principal é volátil, enquanto a memória secundária preserva seu conteúdo na ausência de energia. Entre o processador e a memória principal, uma ou mais camadas de cache, descritas na \autoref{subsec:caches}, escondem parte da latência da memória principal.
 
-\subsection{Organizações da hierarquia com memória não volátil} \label{subsec:organizacoes}
+\subsection{Organizações da hierarquia com memória não volátil} \label{subsec:OrganizacoesHierarquia}
 
-As memórias não voláteis endereçáveis por byte, descritas na \autoref{sec:nvm}, combinam características dos dois níveis: são relativamente rápidas e endereçáveis por byte, como a memória principal, e têm grande capacidade e não volatilidade, como a memória secundária. Essa combinação admite diferentes organizações da hierarquia de memória, ilustradas na \autoref{fig:organizacoeshierarquia}~\cite[p.~152:4--152:5]{baldassin2021survey}.
+As memórias não voláteis endereçáveis por byte, descritas na \autoref{sec:nvm}, combinam características dos dois níveis: são relativamente rápidas e endereçáveis por byte, como a memória principal, e têm grande capacidade e não volatilidade, como a memória secundária. Essa combinação admite diferentes organizações da hierarquia de memória, ilustradas na \autoref{fig:OrganizacoesHierarquia}~\cite[p.~152:4--152:5]{baldassin2021survey}.
 
 \begin{figure}[htbp]
     \centering
     \resizebox{\textwidth}{!}{\input{figures/background/hierarchy_organizations}}
     \caption[Organizações da hierarquia de memória com NVM]{Organizações da hierarquia de memória com NVM. Nas organizações (b) a (d), a memória secundária, em cinza claro, é opcional. Adaptada de Baldassin et al.~\cite[p.~152:5]{baldassin2021survey}.}
-    \label{fig:organizacoeshierarquia}
+    \label{fig:OrganizacoesHierarquia}
 \end{figure}
 
-Na hierarquia tradicional (\autoref{fig:organizacoeshierarquia}a), a NVM poderia apenas ocupar o lugar do disco, como um dispositivo de blocos acessado por meio da pilha de entrada e saída do sistema operacional, o que desperdiçaria o seu endereçamento por byte~\cite[p.~152:5]{baldassin2021survey}. O potencial da NVM é aproveitado quando ela passa a compor a memória principal e é acessada diretamente pelo processador, por instruções de \textit{load} e \textit{store}, seja como substituta da DRAM, seja em conjunto com ela~\cite{boukhobza2018emerging}:
+Na hierarquia tradicional (\autoref{fig:OrganizacoesHierarquia}a), a NVM poderia apenas ocupar o lugar do disco, como um dispositivo de blocos acessado por meio da pilha de entrada e saída do sistema operacional, o que desperdiçaria o seu endereçamento por byte~\cite[p.~152:5]{baldassin2021survey}. O potencial da NVM é aproveitado quando ela passa a compor a memória principal e é acessada diretamente pelo processador, por instruções de \textit{load} e \textit{store}, seja como substituta da DRAM, seja em conjunto com ela~\cite{boukhobza2018emerging}:
 
 \begin{itemize}
-    \item \textbf{NVM no lugar da DRAM (\autoref{fig:organizacoeshierarquia}b):} toda a memória principal é não volátil, e todo dado que deixa a cache é gravado diretamente no meio persistente, sem que o software precise decidir em qual memória cada dado é alocado.
-    \item \textbf{Integração vertical (\autoref{fig:organizacoeshierarquia}c):} a DRAM atua como uma cache da NVM gerenciada pelo hardware. A organização é transparente ao software, mas não aproveita a persistência da NVM, pois a versão mais recente de um dado pode estar apenas na DRAM. Corresponde ao modo \textit{Memory Mode} do Intel Optane~\cite{peng2019optane}.
-    \item \textbf{Integração horizontal (\autoref{fig:organizacoeshierarquia}d):} DRAM e NVM ocupam faixas distintas do espaço de endereçamento físico, e cabe ao software decidir onde cada dado é alocado e garantir a consistência dos dados persistentes. Corresponde ao modo \textit{App Direct} do Intel Optane~\cite{peng2019optane} e é a organização mais adotada pelos trabalhos de programação para memória persistente~\cite[p.~152:5]{baldassin2021survey}.
+    \item \textbf{NVM no lugar da DRAM (\autoref{fig:OrganizacoesHierarquia}b):} toda a memória principal é não volátil, e todo dado que deixa a cache é gravado diretamente no meio persistente, sem que o software precise decidir em qual memória cada dado é alocado.
+    \item \textbf{Integração vertical (\autoref{fig:OrganizacoesHierarquia}c):} a DRAM atua como uma cache da NVM gerenciada pelo hardware. A organização é transparente ao software, mas não aproveita a persistência da NVM, pois a versão mais recente de um dado pode estar apenas na DRAM. Corresponde ao modo \textit{Memory Mode} do Intel Optane~\cite{peng2019optane}.
+    \item \textbf{Integração horizontal (\autoref{fig:OrganizacoesHierarquia}d):} DRAM e NVM ocupam faixas distintas do espaço de endereçamento físico, e cabe ao software decidir onde cada dado é alocado e garantir a consistência dos dados persistentes. Corresponde ao modo \textit{App Direct} do Intel Optane~\cite{peng2019optane} e é a organização mais adotada pelos trabalhos de programação para memória persistente~\cite[p.~152:5]{baldassin2021survey}.
 \end{itemize}
 
-Em todas essas organizações, as caches do processador permanecem voláteis; algumas propostas consideram parte delas persistente ~\cite{condit2009bpfs, izraelevitz2016justdo}. Esta tese adota a organização da \autoref{fig:organizacoeshierarquia}b, na qual toda a memória principal é persistente.
+Em todas essas organizações, as caches do processador permanecem voláteis; algumas propostas consideram parte delas persistente ~\cite{condit2009bpfs, izraelevitz2016justdo}. Esta tese adota a organização da \autoref{fig:OrganizacoesHierarquia}b, na qual toda a memória principal é persistente.
 
 \subsection{Organização das caches} \label{subsec:caches}
 
@@ -55,9 +47,9 @@ As caches dos processadores de propósito geral adotam a política de escrita \t
 
 \subsection{Políticas de substituição} \label{subsec:substituicao}
 
-Quando ocorre uma falha (\textit{miss}) em um conjunto cujas vias estão todas ocupadas, a política de substituição escolhe a linha a ser removida, denominada vítima. A qualidade de uma política é medida, em geral, pela taxa de falhas que ela produz, e seu custo, pela quantidade de estado mantida por conjunto e pela lógica necessária para atualizá-lo a cada acesso. As políticas tradicionais não distinguem linhas limpas de linhas sujas: ambas podem ser escolhidas como vítima, e a remoção de uma linha suja provoca uma gravação (\textit{write-back}) no nível seguinte da hierarquia. Como se verá no \autoref{ch:DONUTS}, o DONUTS explora justamente essa distinção ao integrar os \textit{checkpoints} à política de substituição.
+Quando ocorre uma falha (\textit{miss}) em um conjunto cujas vias estão todas ocupadas, a política de substituição escolhe a linha a ser removida, denominada vítima. A qualidade de uma política é medida, em geral, pela taxa de falhas que ela produz, e seu custo, pela quantidade de estado mantida por conjunto e pela lógica necessária para atualizá-lo a cada acesso. As políticas tradicionais não distinguem linhas limpas de linhas sujas: ambas podem ser escolhidas como vítima, e a remoção de uma linha suja provoca uma gravação (\textit{write-back}) no nível seguinte da hierarquia. O DONUTS explora justamente essa distinção ao integrar os \textit{checkpoints} à política de substituição (\autoref{ch:DONUTS}).
 
-Para facilitar a comparação, as figuras desta seção aplicam cada política a um mesmo conjunto de quatro vias, inicialmente vazio, e à mesma sequência de acessos a blocos distintos: A, B, C, D, A, E, A, B, F, C. Os quatro primeiros acessos produzem falhas compulsórias, que preenchem as vias livres sem remover nenhum bloco, e o quinto é um acerto em todas as políticas; as decisões das políticas passam a diferir a partir do acesso ao bloco E.
+Para facilitar a comparação, as figuras desta seção ilustram as políticas com um mesmo conjunto de quatro vias, inicialmente vazio, e a mesma sequência de acessos a blocos distintos: A, B, C, D, A, E, A, B, F, C. Os quatro primeiros acessos produzem falhas compulsórias, que preenchem as vias livres sem remover nenhum bloco, e o quinto é um acerto em todas as políticas; as decisões das políticas passam a diferir a partir do acesso ao bloco E.
 
 \subsubsection{Política ótima} \label{subsubsec:otima}
 
@@ -117,10 +109,65 @@ A LRU e suas aproximações inserem todo bloco novo na posição de uso mais rec
     \label{fig:substituicaorrip}
 \end{figure}
 
-
+%=====================================================================
+\section{Memórias de Alta Largura de Banda} \label{sec:HBMeHBF}
 %=====================================================================
 
+A largura de banda é a quantidade de dados que a memória transfere por unidade de tempo, determinada pelo produto entre o número de bits da interface e a taxa de transferência de cada bit. As memórias DDR usam interfaces estreitas, limitadas pelo número de pinos do processador e pelas trilhas da placa: um canal DDR5-6400 de 64 bits, por exemplo, fornece no máximo 51,2~GB/s. Essa limitação é crítica em aplicações como o aprendizado de máquina, pois o poder de cálculo dos processadores cresceu mais rapidamente que a largura de banda das memórias~\cite{gholami2024aimemorywall}.
 
+O empilhamento 3D contorna essa limitação ao aproximar a memória do processador. Como ilustra a \autoref{fig:hbmhbf}, chips de memória (\textit{dies}) são empilhados sobre um \textit{die} lógico e interligados por vias que atravessam o silício, denominadas TSVs (\textit{Through-Silicon Vias})~\cite{lee2014hbm, jun2017hbm}. A pilha fica no mesmo encapsulamento do processador, e ambos são conectados por um \textit{interposer} de silício, que comporta milhares de ligações curtas, uma quantidade inviável nas trilhas de uma placa de circuito impresso.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{0.9\textwidth}{!}{\input{figures/background/hbm_hbf_stack}}
+    \caption[Integração de pilhas HBM e HBF ao processador]{Integração de pilhas HBM e HBF ao processador, em corte lateral e fora de escala. As linhas tracejadas representam as TSVs.}
+    \label{fig:hbmhbf}
+\end{figure}
+
+Essa organização não depende do tipo de célula de memória: os \textit{dies} são fabricados separadamente, cada um com o processo adequado à sua tecnologia, e só depois interligados~\cite{hong2024scm}. A pilha pode, assim, ser formada por DRAM, como na HBM (\textit{High Bandwidth Memory}), por \textit{flash} NAND, como na HBF (\textit{High Bandwidth Flash}), ou por NVMs endereçáveis por byte. As subseções a seguir apresentam essas três alternativas.
+
+\subsection{\textit{High Bandwidth Memory}} \label{subsec:hbm}
+
+A HBM é formada por \textit{dies} de DRAM e, portanto, volátil. Sua alta largura de banda decorre da interface larga, e não de uma frequência elevada. Na HBM2, a interface de cada pilha tem 1024 bits, divididos em 8 canais independentes; a 2~Gb/s por pino, ela transfere $1024 \times 2 / 8 = 256$~GB/s~\cite{jesd235a}. As gerações seguintes ampliaram a taxa por pino, o número de canais e, na HBM4, a própria interface, que passou a 2048 bits. Com isso, como mostrado na \autoref{tab:hbmhbf}, a largura de banda por pilha chegou a 2~TB/s, o equivalente a cerca de 40 canais DDR5-6400.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Características das memórias HBM e HBF]{Valores máximos por pilha das memórias HBM~\cite{jesd235a, jesd238, jesd2704} e HBF~\cite{skhynix2026hbf}.}
+    \label{tab:hbmhbf}
+    {\small
+        \begin{tabular}{@{}lccccccc@{}}
+            \toprule
+            \textbf{Memória} & \textbf{Ano} & \textbf{Célula} & \textbf{Interface} & \textbf{Canais} & \textbf{Taxa por} & \textbf{Capacidade} & \textbf{Largura}  \\
+                             &              &                 &                    &                 & \textbf{pino}     &                     & \textbf{de banda} \\
+            \midrule
+            HBM2             & 2016         & DRAM            & 1024 bits          & 8               & 2,0~Gb/s          & 8~GB                & 256~GB/s          \\
+            HBM3             & 2022         & DRAM            & 1024 bits          & 16              & 6,4~Gb/s          & 64~GB               & 819~GB/s          \\
+            HBM4             & 2025         & DRAM            & 2048 bits          & 32              & 8,0~Gb/s          & 64~GB               & 2~TB/s            \\
+            HBF              & 2026         & NAND            & UCIe               & --              & --                & 512~GB              & 3~TB/s            \\
+            \bottomrule
+        \end{tabular}
+    }
+\end{table}
+
+As ligações curtas também reduzem a energia: um acesso à HBM2 consome cerca de 3,9~pJ/bit, contra 14~pJ/bit na GDDR5, memória convencional de GPUs~\cite{oconnor2017fgdram}. A latência, por outro lado, não melhora na mesma proporção, pois as células continuam sendo de DRAM. Em uma placa FPGA com os dois tipos de memória, a HBM forneceu 425~GB/s, contra 36~GB/s de dois canais DDR4, mas com latência de 106,7~ns, contra 73,3~ns da DDR4, em acessos a uma linha já aberta~\cite{wang2020shuhai}. A HBM favorece, portanto, aplicações com muitos acessos paralelos, capazes de ocupar todos os seus canais. Suas principais restrições são o custo de fabricação e a capacidade, limitada pelo número de \textit{dies} por pilha e de pilhas por encapsulamento.
+
+\subsection{\textit{High Bandwidth Flash}} \label{subsec:hbf}
+
+A HBF substitui a DRAM por \textit{flash} NAND para obter uma memória não volátil de grande capacidade~\cite{son2026hbf}. Sua primeira especificação, publicada em agosto de 2026 pela Sandisk e pela SK~hynix no \textit{Open Compute Project}, define pilhas de 8 ou 16 \textit{dies}, com até 512~GB, oito vezes a capacidade máxima da HBM4. A conexão com o processador usa o padrão UCIe (\textit{Universal Chiplet Interconnect Express}), com três classes de desempenho, de 0,4 a 3~TB/s~\cite{skhynix2026hbf}.
+
+Como a leitura de uma célula NAND é lenta, a largura de banda da HBF provém do paralelismo interno: cada \textit{die} é dividido em muitos planos menores, de baixa latência, que são lidos simultaneamente~\cite{son2026hbf}. O paralelismo, contudo, não elimina as limitações da tecnologia NAND. As leituras são feitas em páginas de 4~KiB, com latência da ordem de microssegundos, contra cerca de 100~ns da HBM~\cite{son2026hbf, wang2026flashaccel}. As escritas são ainda mais lentas, e cada célula, mesmo armazenando um único bit (SLC), suporta cerca de $10^{5}$ ciclos de gravação e apagamento~\cite{son2026hbf, wang2026flashaccel}.
+
+Por essas características, a HBF é projetada para complementar a HBM, e não para substituí-la, guardando dados volumosos que são muito lidos e pouco modificados, como os pesos dos grandes modelos de linguagem. Son et al.~\cite{son2026hbf} avaliaram, por simulação, a substituição de sete das oito pilhas HBM4 de uma GPU por pilhas HBF: a capacidade de memória passa de 288 para 3620~GB, com a mesma largura de banda total de leitura, 12,8~TB/s, mas a largura de banda de escrita da HBF é de apenas 0,112~TB/s. O estudo conclui que o ganho depende de manter a largura de banda de leitura próxima à da HBM e que as escritas podem esgotar a vida útil da \textit{flash}.
+
+\subsection{Empilhamento de NVMs endereçáveis por byte} \label{subsec:nvmempilhada}
+
+As duas alternativas anteriores atendem apenas em parte aos requisitos desta tese: a HBM pode ser usada como memória principal, mas é volátil, e a HBF é persistente, mas o acesso por páginas, a latência e a baixa resistência a escritas a tornam inadequada para receber diretamente as remoções da cache. A terceira alternativa, formar a pilha com NVMs endereçáveis por byte, como a PCM, a STT-MRAM e a ReRAM (\autoref{sec:nvm}), reúne a persistência e o acesso em granularidade fina à largura de banda do empilhamento.
+
+% [VERIFY: conferir em hosseini2022near3d a avaliação da pilha de PCM no lugar da DRAM; o artigo não pôde ser lido nesta revisão.]
+A literatura já avaliou pilhas com PCM, tanto no lugar da DRAM~\cite{hosseini2022near3d} quanto combinada a ela~\cite{hong2024scm}. Como os padrões HBM atuais especificam \textit{dies} de DRAM, uma versão com NVM exigiria adaptar a temporização da interface e o controlador de memória, mas não a organização da pilha. Além disso, o \textit{die} lógico pode abrigar unidades de processamento junto aos dados, abordagem discutida na \autoref{sec:pim}.
+
+
+%=====================================================================
 \section{Memórias não voláteis} \label{sec:nvm}
 %=====================================================================
 
@@ -164,7 +211,7 @@ A \autoref{tab:tecnologiasmemoria} quantifica essas características e as compar
 
 Essas limitações se manifestaram no primeiro produto comercial de NVM endereçável por byte, a linha Intel Optane DC Persistent Memory, lançada em 2019, baseada na tecnologia 3D XPoint e conectada ao mesmo barramento DDR dos módulos de DRAM ~\cite{peng2019optane}. Seu uso como memória principal encontrou dificuldades: as latências do Optane, em particular as de escrita, eram maiores que as da DRAM, e as plataformas que o suportavam exigiam ao menos um módulo de DRAM ~\cite[p.~152:5]{baldassin2021survey}. Em 2022, a Intel anunciou o encerramento do negócio Optane ~\cite{intel2022form10q}, e a interface CXL (\textit{Compute Express Link}), que permite conectar dispositivos de memória por meio de um protocolo coerente sobre PCIe ~\cite{dassharma2024cxl}, tornou-se desde então o principal caminho para conectar memórias persistentes de grande capacidade.
 
-As limitações do Optane, no entanto, eram de uma tecnologia específica. Estudos mais recentes apontam tecnologias de NVM bastante promissoras: a STT-RAM e a ReRAM apresentam latência de leitura de 10~ns, inferior à da DRAM, e latência de escrita equivalente à dela (\autoref{tab:tecnologiasmemoria}), e protótipos de memórias magnetorresistivas já alcançam tempos de acesso de poucos nanossegundos, inferiores aos de um dispositivo DRAM ~\cite{renesas2024isscc, huang2025sotmram}. Esses resultados tornam atraente o uso da NVM como memória principal em substituição integral à DRAM (\autoref{fig:organizacoeshierarquia}b), organização que alia o desempenho dessas tecnologias à persistência e aproveita a densidade e a ausência de \textit{refresh} da NVM em toda a memória principal. Esse é o cenário-alvo desta tese: uma memória principal endereçável por byte, construída com uma das tecnologias descritas nesta seção e conectada ao processador por uma interface DDR ou CXL, sem dependência de um produto específico.
+As limitações do Optane, no entanto, eram de uma tecnologia específica. Estudos mais recentes apontam tecnologias de NVM bastante promissoras: a STT-RAM e a ReRAM apresentam latência de leitura de 10~ns, inferior à da DRAM, e latência de escrita equivalente à dela (\autoref{tab:tecnologiasmemoria}), e protótipos de memórias magnetorresistivas já alcançam tempos de acesso de poucos nanossegundos, inferiores aos de um dispositivo DRAM ~\cite{renesas2024isscc, huang2025sotmram}. Esses resultados tornam atraente o uso da NVM como memória principal em substituição integral à DRAM (\autoref{fig:OrganizacoesHierarquia}b), organização que alia o desempenho dessas tecnologias à persistência e aproveita a densidade e a ausência de \textit{refresh} da NVM em toda a memória principal. Esse é o cenário-alvo desta tese: uma memória principal endereçável por byte, construída com uma das tecnologias descritas nesta seção e conectada ao processador por uma interface DDR ou CXL, sem dependência de um produto específico.
 
 
 %=====================================================================
@@ -177,7 +224,7 @@ As limitações do Optane, no entanto, eram de uma tecnologia específica. Estud
 
 Para restaurar um estado consistente após esse tipo de falha, os mecanismos de \textit{crash consistency} adotam duas propriedades das transações de bancos de dados: atomicidade e durabilidade. A atomicidade exige que as escritas de uma atualização sejam aplicadas segundo o princípio ``tudo ou nada'': ou todas se tornam persistentes, ou nenhuma. A durabilidade exige que uma atualização, uma vez confirmada, sobreviva a falhas, mesmo que parte de seus dados ainda esteja em componentes voláteis no momento da confirmação. A combinação das duas propriedades é denominada durabilidade atômica (\textit{atomic durability}) ~\cite{joshi2017atom}.
 
-A atomicidade é necessária porque uma atualização de dados persistentes raramente corresponde a uma única escrita. Inserir um elemento em uma estrutura de dados, por exemplo, exige modificar várias palavras na memória, frequentemente localizadas em linhas de cache distintas. Se o sistema falhar durante essa sequência de escritas, a NVM pode conter apenas parte das modificações. Considere a inserção de um nó em uma lista duplamente encadeada. Além de inicializar o novo nó, o programa precisa atualizar dois ponteiros: o ponteiro \texttt{next} do nó anterior e o ponteiro \texttt{prev} do nó seguinte. Se o sistema falhar depois que apenas um desses ponteiros tiver sido persistido, a lista ficará inconsistente, com ligações incorretas entre os nós. Após o reinício, essa inconsistência permanece na memória, embora cada escrita, individualmente, tenha sido executada sem erro. O hardware atual garante atomicidade apenas para pequenas granularidades, tipicamente 8 bytes em processadores de 64 bits ~\cite{cai2020hoop}. Atualizações maiores, que envolvem múltiplas palavras ou linhas de cache, exigem que o sistema mantenha informações auxiliares, como registros de \textit{log}, cópias dos dados ou \textit{checkpoints}, a partir das quais o estado consistente possa ser reconstruído. As técnicas que mantêm essas informações são descritas na \autoref{sec:tecnicas}.
+A atomicidade é necessária porque uma atualização de dados persistentes raramente corresponde a uma única escrita. Inserir um elemento em uma estrutura de dados, por exemplo, exige modificar várias palavras na memória, frequentemente localizadas em linhas de cache distintas. Se o sistema falhar durante essa sequência de escritas, a NVM pode conter apenas parte das modificações. Considere a inserção de um nó em uma lista duplamente encadeada. Além de inicializar o novo nó, o programa precisa atualizar dois ponteiros: o ponteiro \texttt{next} do nó anterior e o ponteiro \texttt{prev} do nó seguinte. Se o sistema falhar depois que apenas um desses ponteiros tiver sido persistido, a lista ficará inconsistente, com ligações incorretas entre os nós. Após o reinício, essa inconsistência permanece na memória, embora cada escrita, individualmente, tenha sido executada sem erro. O hardware atual garante atomicidade apenas para pequenas granularidades, tipicamente 8 bytes em processadores de 64 bits ~\cite{cai2020hoop}. Atualizações maiores, que envolvem múltiplas palavras ou linhas de cache, exigem que o sistema mantenha informações auxiliares, como registros de \textit{log}, cópias dos dados ou \textit{checkpoints}, a partir das quais o estado consistente possa ser reconstruído. A \autoref{sec:tecnicas} descreve as técnicas que mantêm essas informações.
 
 \subsection{Mecanismos baseados em software e transparentes ao software} \label{subsec:delimitacao}
 
@@ -267,7 +314,7 @@ Uma época compreende três fases~\cite{kruger2023logging}:
     \item \textbf{Persistência:} os dados do \textit{checkpoint}, compostos das linhas sujas da cache e do contexto do processador, são gravados na NVM. Somente ao fim dessa fase a época se torna durável.
 \end{itemize}
 
-A duração das épocas depende da estratégia de cada mecanismo. O mais comum é defini-la por intervalos periódicos de tempo ou de instruções, mas uma época também pode terminar antecipadamente, quando uma estrutura do mecanismo se esgota ou antes de operações que tornam o estado visível fora do sistema, como as de entrada e saída. Os critérios adotados por cada mecanismo são discutidos no \autoref{ch:TrabalhosRelacionados}.
+A duração das épocas depende da estratégia de cada mecanismo. O mais comum é defini-la por intervalos periódicos de tempo ou de instruções, mas uma época também pode terminar antecipadamente, quando uma estrutura do mecanismo se esgota ou antes de operações que tornam o estado visível fora do sistema, como as de entrada e saída. O \autoref{ch:TrabalhosRelacionados} discute os critérios adotados por cada mecanismo.
 
 \subsection*{Sobreposição de épocas}
 
@@ -293,7 +340,7 @@ Alternar as fases de execução e de \textit{checkpointing} (\textit{commit} e p
 
 A \autoref{fig:epocas} ilustra os dois modelos. No modelo de épocas alternadas (\autoref{fig:epocas}a), o processador fica parado (\textit{stall}) durante todo o \textit{checkpointing} de cada época. No modelo do ThyNVM (\autoref{fig:epocas}b), as fases de execução e de \textit{checkpointing} se sobrepõem. A cópia de trabalho ativa, $W_{\mathit{active}}$, corresponde à região em que são atualizados os dados da época em execução. Enquanto essa época executa, o \textit{checkpoint} anterior, $C_{\mathit{last}}$, é persistido na NVM. Como uma falha durante essa persistência deixaria o \textit{checkpoint} incompleto, o ThyNVM mantém o penúltimo \textit{checkpoint}, $C_{\mathit{penult}}$, até que $C_{\mathit{last}}$ seja concluído. Assim, no instante $t$, três épocas coexistem: a época 2 está em execução, a época 1 está em \textit{checkpointing}, e a época 0 é a época segura, isto é, aquela que pode ser recuperada caso ocorra uma falha~\cite{ren2015thynvm}.
 
-Nos mecanismos baseados em épocas, portanto, a recuperação restaura o último estado consistente persistido: as atualizações das épocas interrompidas pela falha são desfeitas, e o sistema retoma a execução a partir do último \textit{checkpoint}. Esses mecanismos não oferecem persistência imediata~\cite[p.~152:26]{baldassin2021survey}: o estado recuperado é consistente, mas pode não refletir as atualizações realizadas pouco antes da falha. Trata-se de uma escolha de projeto comum a mecanismos como ThyNVM e PiCL, na qual a consistência é priorizada e a perda de atualizações é limitada às épocas ainda não persistidas no momento da falha. O mesmo compromisso foi formalizado recentemente para memória persistente sob o nome de durabilidade com \textit{buffer} (\textit{buffered durability})~\cite{du2025reconciling}. Uma consequência dessa semântica diz respeito às operações de entrada e saída: um dado enviado para fora do sistema, como uma mensagem de rede, não pode ser desfeito na recuperação, de modo que a época corrente precisa ser encerrada e persistida antes que uma operação desse tipo se torne visível externamente.
+Nos mecanismos baseados em épocas, portanto, a recuperação restaura o último estado consistente persistido: as atualizações das épocas interrompidas pela falha são desfeitas, e o sistema retoma a execução a partir do último \textit{checkpoint}. Esses mecanismos não oferecem persistência imediata~\cite[p.~152:26]{baldassin2021survey}: o estado recuperado é consistente, mas pode não refletir as atualizações realizadas pouco antes da falha. Trata-se de uma escolha de projeto comum a mecanismos como ThyNVM e PiCL, que prioriza a consistência e limita a perda de atualizações às épocas ainda não persistidas no momento da falha. O mesmo compromisso foi formalizado recentemente para memória persistente sob o nome de durabilidade com \textit{buffer} (\textit{buffered durability})~\cite{du2025reconciling}. Uma consequência dessa semântica diz respeito às operações de entrada e saída: um dado enviado para fora do sistema, como uma mensagem de rede, não pode ser desfeito na recuperação, de modo que a época corrente precisa ser encerrada e persistida antes que uma operação desse tipo se torne visível externamente.
 % [AUTHOR_INPUT: confirmar se o DONUTS aguarda a conclusão da persistência da época antecipada antes de liberar a operação de E/S (o CCPE menciona o uso de fences para antecipar o commit, p. 9). Esta definição deve ser coerente com o Capítulo 4.]
 
 
@@ -301,7 +348,7 @@ Nos mecanismos baseados em épocas, portanto, a recuperação restaura o último
 \section{\textit{Processing-in-Memory}} \label{sec:pim}
 %=====================================================================
 
-Nas arquiteturas convencionais, derivadas do modelo de von Neumann, a memória é um componente passivo: ela apenas armazena os dados e responde aos comandos de leitura e escrita enviados pelo controlador de memória, enquanto todo o processamento ocorre nos núcleos do processador~\cite{mutlu2023primer}. Para operar sobre qualquer dado, o sistema precisa transferi-lo da memória até o processador, passando pelo canal de memória e pela hierarquia de caches, e, se o dado for modificado, transferi-lo de volta. Esse modelo centrado no processador funcionou bem enquanto a capacidade de processamento e o desempenho da memória evoluíram de forma equilibrada. Como o desempenho dos processadores cresceu muito mais rapidamente que a latência da DRAM, já na década de 1990 se previa que o tempo de acesso à memória passaria a dominar o tempo de execução, fenômeno que ficou conhecido como \textit{memory wall}~\cite{wulf1995memorywall}. As caches descritas na \autoref{sec:hierarquia} atenuam esse problema apenas para dados com boa localidade.
+Nas arquiteturas convencionais, derivadas do modelo de von Neumann, a memória é um componente passivo: ela apenas armazena os dados e responde aos comandos de leitura e escrita enviados pelo controlador de memória, enquanto todo o processamento ocorre nos núcleos do processador~\cite{mutlu2023primer}. Para operar sobre qualquer dado, o sistema precisa transferi-lo da memória até o processador, passando pelo canal de memória e pela hierarquia de caches, e, se o dado for modificado, transferi-lo de volta. Esse modelo centrado no processador funcionou bem enquanto a capacidade de processamento e o desempenho da memória evoluíram de forma equilibrada. Como o desempenho dos processadores cresceu muito mais rapidamente que a latência da DRAM, já na década de 1990 se previa que o tempo de acesso à memória passaria a dominar o tempo de execução, fenômeno que ficou conhecido como \textit{memory wall}~\cite{wulf1995memorywall}. As caches descritas na \autoref{sec:HierarquiaMemoria} atenuam esse problema apenas para dados com boa localidade.
 
 O custo da movimentação de dados aparece tanto no desempenho quanto na energia. Acessar a DRAM fora do chip consome várias ordens de grandeza mais energia do que executar uma operação aritmética sobre o dado acessado~\cite{horowitz2014energy}. Em cargas de trabalho reais, esse custo é dominante: em aplicações de dispositivos de consumo do Google, como o navegador Chrome, o TensorFlow Mobile e a reprodução de vídeo, 62,7\% da energia total do sistema, em média, é gasta movendo dados entre a memória principal e as unidades de processamento~\cite{boroumand2018google}. Uma caracterização de 345 aplicações de diferentes domínios mostrou que muitas de suas funções são limitadas pela latência ou pela largura de banda da memória, principalmente as que exibem baixa localidade e, por isso, pouco se beneficiam das caches~\cite{oliveira2021damov}.
 
@@ -321,7 +368,7 @@ Para a discussão desta tese, é útil distinguir o ponto da hierarquia em que a
     \item \textbf{Dentro dos chips de memória:} a lógica opera junto aos bancos, e os dados não deixam o chip.
 \end{enumerate}
 
-Quanto mais próxima dos dados está a lógica, maior é a movimentação de dados que ela evita no barramento e nos canais internos. Em contrapartida, a lógica dentro dos chips exige modificar o projeto do chip de memória e, quando é acionada pelo controlador, a interface de comandos entre ambos. Os trabalhos que levam operações de recuperação para o subsistema de memória, situados em diferentes pontos dessa classificação, são discutidos no \autoref{ch:TrabalhosRelacionados}. O DONUTS opera no terceiro nível: os bancos de \textit{log} ficam dentro dos chips de NVM (\autoref{ch:DONUTS}).
+Quanto mais próxima dos dados está a lógica, maior é a movimentação de dados que ela evita no barramento e nos canais internos. Em contrapartida, a lógica dentro dos chips exige modificar o projeto do chip de memória e, quando é acionada pelo controlador, a interface de comandos entre ambos. O \autoref{ch:TrabalhosRelacionados} discute os trabalhos que levam operações de recuperação para o subsistema de memória, situados em diferentes pontos dessa classificação. O DONUTS opera no terceiro nível: os bancos de \textit{log} ficam dentro dos chips de NVM (\autoref{ch:DONUTS}).
 
 \subsection*{Usando PIM para \textit{logging}}
 

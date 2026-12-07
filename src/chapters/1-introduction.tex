@@ -32,12 +32,12 @@ Garantir \textit{crash consistency} tem sido um desafio para os sistemas com NVM
     \end{minipage}
     \par\medskip
     \begin{minipage}[t]{.49\linewidth}
-        \subcaption{Software-based}
+        \subcaption{Baseada em software}
     \end{minipage}\hfill
     \begin{minipage}[t]{.49\linewidth}
-        \subcaption{Software-transparent}
+        \subcaption{Transparente ao software}
     \end{minipage}
-    \caption[Software-based and software-transparent implementations]{Examples of software-based and software-transparent implementations. The second does not require changes to the application's source code. Adapted from~\cite{wei2019nico}.}
+    \caption[Implementações baseada em software e transparente ao software]{Exemplos de implementações baseada em software e transparente ao software. A segunda não exige alterações no código-fonte da aplicação. Adaptada de Wei et al.~\cite{wei2019nico}.}
     \label{fig:softwarebasedtransparent}
 \end{figure}
 
@@ -46,7 +46,7 @@ Garantir \textit{crash consistency} tem sido um desafio para os sistemas com NVM
     \begin{subfigure}{0.35\textwidth}
         \centering
         \includegraphics[height=7cm]{figures/introduction/others_propose}
-        \caption{Other mechanisms}
+        \caption{Outros mecanismos}
         \label{Fig:ProposeOthers}
     \end{subfigure}
     \begin{subfigure}{0.35\textwidth}
@@ -55,7 +55,7 @@ Garantir \textit{crash consistency} tem sido um desafio para os sistemas com NVM
         \caption{DONUTS}
         \label{Fig:ProposeDonuts}
     \end{subfigure}
-    \caption[Previous crash consistency mechanisms and DONUTS]{Previous crash consistency mechanisms and the DONUTS method using PIM.}
+    \caption[Mecanismos anteriores de \textit{crash consistency} e DONUTS]{Mecanismos anteriores de \textit{crash consistency} e o método DONUTS, que usa PIM.}
     \label{fig:proposeothersvsdonuts}
 \end{figure}
 
@@ -90,7 +90,7 @@ A principal contribuição desta tese é o DONUTS (\textit{DON't paUse The perSi
 
     \item \textbf{Política híbrida.} As estratégias LoR e LoW têm comportamentos distintos: LoR registra os dados durante a execução da época, enquanto LoW adia os registros para a fase de \textit{commit}. Nenhuma delas é a melhor em todas as situações: LoR tende a favorecer o desempenho, enquanto LoW reduz as escritas na memória.
 % [AUTHOR_INPUT: confirmar e detalhar o trade-off. No SBAC-PAD 2023, LoW manteve o desempenho do LoR; a vantagem de desempenho do LoR precisa ser sustentada pelos novos resultados.]
-    Na última etapa, propusemos uma política híbrida que une as vantagens das duas estratégias. Um preditor de épocas (\textit{Epoch Predictor}) estima, a cada época, qual estratégia tende a ser mais vantajosa conforme a região de memória em execução e a aplica. Dessa forma, o DONUTS mantém o desempenho do LoR e a baixa taxa de escritas desnecessárias do LoW
+    Na última etapa, propusemos uma política híbrida que une as vantagens das duas estratégias. Um preditor de épocas (\textit{Epoch Predictor}) estima, a cada época, qual estratégia tende a ser mais vantajosa conforme a região de memória em execução e a aplica. Dessa forma, o DONUTS mantém o desempenho do LoR e a baixa taxa de escritas desnecessárias do LoW.
 % [DATA_NEEDED: resultados da política híbrida (desempenho, escritas de log e energia em relação a LoR, LoW e PiCL), a partir das planilhas do autor.]
 % [AUTHOR_INPUT: situação de publicação da política híbrida (em preparação, submetida ou publicada) e referência correspondente.]
 \end{enumerate}
