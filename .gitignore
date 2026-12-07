@@ -37,7 +37,7 @@ out/
 *.ist
 
 # Generated conversion artifact; keep its EPS source
-src/logo-unicamp-eps-converted-to.pdf
+src/logo-unicamp-eps.pdf
 
 # Editor and OS files
 *.swp
