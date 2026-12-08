@@ -1,0 +1,20 @@
+% Módulo de memória com um banco de log por chip. Redesenhada da Figura 9 do artigo da CCPE.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize]
+  \draw[thick,fill=black!12] (-0.3,-0.45) rectangle (14.1,2.5);
+  \draw[fill=yellow!60!orange!60] (-0.15,-0.75) rectangle (13.95,-0.45);
+  \foreach \i in {0,...,7} {
+    \begin{scope}[xshift=\i*1.75cm]
+      \foreach \l in {0,...,3} \foreach \c in {0,1}
+        \draw[fill=blue!18] (0.15+\c*0.6,0.1+\l*0.5) rectangle ++(0.6,0.5);
+      \draw[fill=green!35] (0.75,0.1) rectangle ++(0.6,0.5);
+      \draw[red!75!black,very thick] (0.15,1.1) rectangle ++(0.6,0.5);
+      \draw[red!75!black,very thick,-{Stealth[length=5pt]}] (0.15,1.35) -- (-0.05,1.35) -- (-0.05,0.35) -- (0.75,0.35);
+      \draw[thick] (0.75,0.1) -- (0.75,-0.45);
+      \node at (0.75,-1.0) {8 bits};
+    \end{scope}}
+  \begin{scope}[yshift=-1.75cm]
+    \draw[fill=blue!18] (2.6,-0.15) rectangle ++(0.45,0.3); \node[anchor=west] at (3.1,0) {banco de dados};
+    \draw[fill=green!35] (6.2,-0.15) rectangle ++(0.45,0.3); \node[anchor=west] at (6.7,0) {banco de \textit{log}};
+    \draw[red!75!black,very thick,-{Stealth[length=5pt]}] (9.4,0) -- (10.0,0); \node[anchor=west] at (10.1,0) {cópia interna};
+  \end{scope}
+\end{tikzpicture}

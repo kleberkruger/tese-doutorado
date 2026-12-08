@@ -1,0 +1,42 @@
+% Fluxo de execução com épocas sobrepostas. Redesenhada da Figura 7 do artigo da CCPE.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  b/.style={fill=blue!25},g/.style={fill=green!30},o/.style={fill=orange!45},
+  c/.style={draw=black!70,minimum width=0.5cm,minimum height=0.45cm,inner sep=0pt},
+  nvm/.style={draw,thick,fill=black!8,minimum width=1.2cm,minimum height=0.8cm}]
+  \foreach \p/\sa/\sb in {
+    0/{W/b,W/b,W/b,W/b}/{R/b,W/b,W/b,R/b},
+    1/{R/g,$R^w$/b,$R^w$/b,$R^w$/b}/{R/b,$R^w$/b,$R^w$/b,R/b},
+    2/{R/g,W/g,$R^w$/b,W/g}/{W/g,$R^w$/b,R/g,W/g},
+    3/{W/g,W/g,W/g,W/g}/{W/g,R/g,R/g,W/g},
+    4/{W/o,$R^w$/g,$R^w$/g,$R^w$/g}/{$R^w$/g,R/g,R/g,$R^w$/g},
+    5/{W/o,R/o,$R^w$/g,W/o}/{R/o,R/g,W/o,$R^w$/g}} {
+    \begin{scope}[xshift=\p*2.55cm]
+      \node at (0.75,0.75) {LLC};
+      \foreach \l/\s [count=\i from 0] in \sa { \node[c,\s] at (\i*0.5,0.3) {\l}; }
+      \foreach \l/\s [count=\i from 0] in \sb { \node[c,\s] at (\i*0.5,-0.15) {\l}; }
+      \pgfmathtruncatemacro{\n}{\p+1}
+      \node[circle,fill=black!75,text=white,font=\scriptsize\bfseries,inner sep=1.6pt] at (0.75,-3.0) {\n};
+    \end{scope}
+    \ifnum\p>0 \draw[black!40,dashed] (\p*2.55-0.52,1.0) -- (\p*2.55-0.52,-2.6); \fi
+  }
+  % passos 2 e 5: commit para o write buffer
+  \foreach \p/\s in {1/b,4/g} {
+    \begin{scope}[xshift=\p*2.55cm]
+      \node at (0.75,-0.95) {\textit{write buffer}};
+      \foreach \k in {0,...,2} \node[c,\s] at (0.75,-1.3-\k*0.45) {W};
+      \draw[-{Stealth[length=4pt]},thick] (0.0,-0.4) |- (0.48,-1.75);
+    \end{scope}}
+  % passos 3 e 6: persistência na NVM
+  \foreach \p in {2,5} {
+    \begin{scope}[xshift=\p*2.55cm]
+      \node[nvm] (n) at (0.75,-1.75) {NVM};
+      \draw[-{Stealth[length=4pt]},thick,dashed] (-1.5,-1.75) -- (n.west);
+    \end{scope}}
+  \draw[-{Stealth[length=6pt]},thick] (-0.3,-3.4) -- (14.8,-3.4) node[below left] {tempo};
+  % legenda
+  \begin{scope}[yshift=-4.1cm,xshift=2.6cm]
+    \node[c,b] at (0,0) {}; \node[anchor=west] at (0.3,0) {época 1};
+    \node[c,g] at (2.2,0) {}; \node[anchor=west] at (2.5,0) {época 2};
+    \node[c,o] at (4.4,0) {}; \node[anchor=west] at (4.7,0) {época 3};
+  \end{scope}
+\end{tikzpicture}

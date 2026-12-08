@@ -1,0 +1,40 @@
+% Sequência de comandos durante uma época. Redesenhada da Figura 10 do artigo da CCPE.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  cmd/.style={circle,draw,thick,fill=blue!18,minimum size=0.95cm,inner sep=0pt,font=\scriptsize\ttfamily},
+  dat/.style={draw,thick,fill=black!12,rounded corners=2pt,minimum width=0.95cm,minimum height=0.7cm},
+  num/.style={circle,fill=black!75,text=white,font=\scriptsize\bfseries,inner sep=1.3pt},
+  arr/.style={-{Stealth[length=5pt]},thick}]
+  \foreach \y/\k in {0/a,-4.1/b} {
+  \begin{scope}[yshift=\y cm]
+    \draw[thick,fill=blue!3] (-0.8,-0.85) rectangle (6.1,2.05);
+    \draw[thick,fill=green!8] (6.1,-0.85) rectangle (9.5,2.05);
+    \node[anchor=north west,font=\footnotesize\bfseries] at (-0.75,2.0) {Banco de dados};
+    \node[anchor=north west,font=\footnotesize\bfseries] at (6.75,2.0) {Banco de \textit{log}};
+    \node[cmd] (act\k) at (0,0) {ACT};
+    \node[cmd] (lrd\k) at (2.1,0) {LRD};
+    \node[dat] (dat\k) at (4.55,0) {dado};
+    \node[cmd] (log\k) at (6.1,0) {LOG};
+    \node[dat] (reg\k) at (8.6,0) {registro};
+    \draw[thick,fill=white] (2.4,1.0) rectangle (3.7,1.5) node[midway] {linha};
+    \draw[thick,fill=white] (3.7,1.0) rectangle (5.0,1.5) node[midway] {coluna};
+    \draw[arr] (act\k) -- node[above] {tRAS} (lrd\k);
+    \draw[arr] (lrd\k) -- node[above,font=\scriptsize] {$\mathrm{tCAS}_{data}$} (dat\k);
+    \draw[arr] (dat\k) -- (log\k);
+    \draw[arr] (log\k) -- node[above] {$\mathrm{tCAS}_{log}$} (reg\k);
+    \draw[arr] (act\k.north) |- (2.4,1.25);
+    \draw[arr] (lrd\k.north) -- (2.1,0.8) -- (4.35,0.8) -- (4.35,1.0);
+    \draw[thick] (5.0,1.25) -| (5.35,0);
+    \draw[arr] (dat\k.south) -- (4.55,-1.2) node[below] {saída};
+    \node[num] at (1.1,-0.35) {1}; \node[num] at (3.3,-0.35) {2}; \node[num] at (5.25,1.55) {3};
+    \node[num] at (5.2,-1.42) {4}; \node[num] at (7.35,-0.35) {5};
+  \end{scope}}
+  \node[rotate=90,align=center] at (-1.25,0.6) {Demais acessos};
+  \node[rotate=90,align=center] at (-1.25,-3.5) {Último acesso};
+  \draw[blue!70!black,very thick,dashed] (10.1,2.05) -- (10.1,-5.3);
+  \node[blue!70!black,above] at (10.1,2.05) {\textit{commit}};
+  \node[cmd,fill=orange!35] (ckp) at (10.1,-4.1) {CKP};
+  \node[cmd] (pre) at (11.7,-4.1) {PRE};
+  \node[cmd] (ac2) at (13.4,-4.1) {ACT};
+  \draw[arr] (ckp) -- (pre); \draw[arr] (pre) -- node[above] {tRP} (ac2);
+  \node[num] at (10.9,-4.45) {6};
+\end{tikzpicture}

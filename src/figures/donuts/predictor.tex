@@ -1,0 +1,28 @@
+% Estrutura e ciclo de uso do Epoch Predictor.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  box/.style={draw,thick,fill=white,align=center,inner sep=3pt,minimum height=0.85cm},
+  arr/.style={-{Stealth[length=6pt]},thick},
+  num/.style={circle,fill=blue!60!black,text=white,font=\scriptsize\bfseries,inner sep=1.2pt}]
+  \node[box,minimum width=2.6cm] (reg) at (0,0) {Bits mais\\significativos do PC};
+  \draw[thick,fill=black!4] (2.9,-1.35) rectangle (6.9,1.55);
+  \node[font=\footnotesize\bfseries] at (4.9,1.25) {\textit{Epoch Predictor}};
+  \foreach \l/\a/\b in {0/$r_4$/$r_{12}$,1/$r_1$/,2//,3/$r_7$/$r_3$} {
+    \draw[fill=white] (3.3,0.95-\l*0.52) rectangle ++(1.6,-0.45);
+    \draw[fill=white] (4.9,0.95-\l*0.52) rectangle ++(1.6,-0.45);
+    \node at (4.1,0.725-\l*0.52) {\a}; \node at (5.7,0.725-\l*0.52) {\b};
+  }
+  \draw[arr] (reg) -- (2.9,0);
+  \node[num] at (2.2,0.3) {1};
+  \node[box,fill=green!20,minimum width=2.5cm] (lor) at (10.3,0.75) {Época em LoR};
+  \node[box,fill=orange!20,minimum width=2.5cm] (low) at (10.3,-0.75) {Época em LoW};
+  \draw[arr] (6.9,0.1) -- (lor.west) node[midway,above,sloped] {presente};
+  \draw[arr] (6.9,-0.1) -- (low.west) node[midway,below,sloped] {ausente};
+  \node[num] at (7.2,0) {2};
+  \node[box,minimum width=3.2cm] (med) at (10.3,-2.7) {Quantidade de escritas\\da época};
+  \draw[thick] (lor.east) -- (12.4,0.75) -- (12.4,-2.7); \draw[thick] (low.east) -- (12.4,-0.75);
+  \draw[arr] (12.4,-2.7) -- (med.east);
+  \node[num] at (12.7,-1.7) {3};
+  \draw[arr] (med.west) -| (4.9,-1.35);
+  \node[num] at (4.55,-1.85) {4};
+  \node[anchor=north,align=center] at (6.6,-2.8) {insere ou remove\\a região};
+\end{tikzpicture}

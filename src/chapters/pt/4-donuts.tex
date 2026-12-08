@@ -1,1 +1,611 @@
 \chapter{DONUTS} \label{ch:DONUTS}
+
+% Fonte principal: CCPE 2023 (Wiley). Complementos: SSCAD 2021 (LRU-R), SBAC-PAD 2023 (LoW), TCC do Brant (motivação da política híbrida),
+% código github.com/donuts-nvm/donuts, commit a749219 (estrutura do EpochPredictor) e definições do autor em 08/12/2026
+% (o preditor escolhe apenas entre LoR e LoW; região = bits mais significativos do PC; critério = quantidade de escritas da época).
+% Este capítulo explica COMO o DONUTS responde às questões de pesquisa; o Capítulo 5 mede O QUANTO. Resultados ficam no Capítulo 5,
+% exceto os que motivam uma decisão de projeto.
+
+Este capítulo apresenta o DONUTS (\textit{DON't paUse The perSistence}), o mecanismo de \textit{crash consistency} proposto nesta tese. A \autoref{sec:donutsquestoes} parte das questões de pesquisa e delas deriva as decisões de projeto, e a \autoref{sec:donutsarquitetura} dá uma visão geral do mecanismo. As cinco seções seguintes detalham seu funcionamento: quando ocorre um \textit{checkpoint} (\autoref{sec:donutscheckpoints}), como os dados são persistidos (\autoref{sec:donutspersistencia}), como a memória cria os registros de \textit{log} (\autoref{sec:donutspim}), em que momento o faz (\autoref{sec:donutsestrategias}) e como esse momento é escolhido (\autoref{sec:donutshibrida}). A \autoref{sec:donutsgarantias} reúne as regras que garantem a consistência, e a \autoref{sec:donutsrecuperacao} descreve a recuperação após uma falha. Por fim, a \autoref{sec:donutsimplementacao} trata da implementação em simulador, e a \autoref{sec:donutsrespostas} retoma as questões de pesquisa.
+
+
+%=====================================================================
+\section{Das questões de pesquisa à proposta} \label{sec:donutsquestoes}
+%=====================================================================
+
+O \autoref{ch:Introducao} formulou duas questões de pesquisa. Cada uma combina duas exigências, que podem ser tratadas separadamente:
+
+\begin{description}
+    \item[Questão 1.] \textit{Como garantir \textit{crash consistency} de forma transparente ao software, sem colocar as operações de persistência no caminho crítico da execução?} A questão exige que o mecanismo (1a) dispense qualquer participação do programador e (1b) não faça a aplicação esperar pelas gravações na NVM\@.
+    \item[Questão 2.] \textit{Como reduzir o volume de escritas e o tráfego entre processador e memória gerados pelos mecanismos de consistência?} A questão exige que o mecanismo (2a) grave menos dados na NVM e (2b) transfira menos dados pelo canal de memória. São exigências distintas: uma cópia feita dentro da memória, por exemplo, não ocupa o canal, mas continua sendo uma escrita.
+\end{description}
+
+O DONUTS responde a essas exigências com quatro decisões de projeto, resumidas na \autoref{tab:donutsdecisoes}.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Decisões de projeto do DONUTS]{Decisões de projeto do DONUTS e as exigências a que respondem.}
+    \label{tab:donutsdecisoes}
+    \begin{tabular}{@{}p{5.6cm}p{6.6cm}l@{}}
+        \toprule
+        \textbf{Decisão} & \textbf{Exigência} & \textbf{Seção} \\
+        \midrule
+        \textit{Checkpoints} integrados à política de substituição da cache & (1a) transparência; (2a) menos escritas de dados & \ref{sec:donutscheckpoints} \\
+        Persistência assíncrona, com épocas sobrepostas & (1b) persistência fora do caminho crítico & \ref{sec:donutspersistencia} \\
+        \textit{Logging} via PIM & (1a) transparência; (1b) \textit{logging} fora do caminho crítico; (2b) menos tráfego & \ref{sec:donutspim} \\
+        Escolha do momento do \textit{logging} & (2a) menos escritas de \textit{log} & \ref{sec:donutsestrategias} e \ref{sec:donutshibrida} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Duas observações fundamentam essas decisões. A primeira é que a política de substituição já controla quais blocos deixam a cache e quando. Se ela preservar os blocos modificados, as escritas na NVM podem ser adiadas e realizadas em conjunto, e a própria ocupação da cache indica o momento de fazê-lo, sem que a aplicação precise informar nada. A segunda é que, no \textit{undo logging}, tanto o valor antigo quanto o \textit{log} de destino estão na NVM~\cite{kruger2023donuts}. Levar esse valor até o processador apenas para devolvê-lo à memória é um desperdício, que o PIM permite evitar.
+
+
+%=====================================================================
+\section{Visão geral} \label{sec:donutsarquitetura}
+%=====================================================================
+
+O DONUTS é um mecanismo de hardware que realiza \textit{checkpoints} assíncronos com base em épocas (\autoref{sec:epocas}) e garante a recuperação por \textit{undo logging} (\autoref{subsec:wal}). Ele considera um sistema cuja memória principal é não volátil e adota o modelo de falhas definido na \autoref{subsec:crashconsistency}.
+
+\subsection{Funcionamento básico} \label{subsec:donutsvisao}
+
+Cada época passa por três etapas:
+
+\begin{enumerate}
+    \item \textbf{Execução.} A aplicação executa normalmente, e os blocos que ela modifica acumulam-se no último nível de cache (LLC).
+    \item \textbf{\textit{Commit}.} Quando a quantidade de blocos modificados atinge um limiar, o DONUTS encerra a época e inicia a seguinte, sem aguardar a gravação dos dados.
+    \item \textbf{Persistência.} Os blocos da época encerrada são gravados na NVM em segundo plano, enquanto a nova época executa.
+\end{enumerate}
+
+Para que uma época interrompida por uma falha possa ser desfeita, a própria memória copia os valores antigos dos blocos para uma área de \textit{log}.
+
+A \autoref{fig:donutsexemplobase} acompanha um exemplo, que será retomado ao longo do capítulo. Dois blocos, $A$ e $B$, têm inicialmente os valores $x$ e $p$. A aplicação altera $A$ para $y$ na época 1; na época 2, altera $A$ para $z$ e $B$ para $q$.
+
+\begin{figure}[!htb]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/donuts/example}}
+    \caption[Exemplo de execução e recuperação]{Exemplo de execução e recuperação, com dois blocos e duas épocas.}
+    \label{fig:donutsexemplobase}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{Época 1 em execução.} A alteração de $A$ ocorre somente na cache, e o bloco fica sujo. A NVM ainda contém os valores iniciais, dos quais há cópia no \textit{log}.
+    \item \textbf{Época 1 persistida.} Após o \textit{commit}, $y$ é gravado na NVM\@. A partir daqui, o estado do fim da época 1, com $A=y$ e $B=p$, pode ser recuperado, e os registros dessa época deixam de ser necessários.
+    \item \textbf{Época 2 em execução.} Os dois blocos são alterados na cache, e seus valores antigos, $y$ e $p$, são registrados no \textit{log}.
+    \item \textbf{Época 2 em persistência.} Após o \textit{commit}, inicia-se a gravação dos novos valores. O de $A$ já foi gravado, mas, antes que o de $B$ também seja, ocorre uma falha. A cache é perdida, e a NVM contém uma mistura de épocas: $A=z$, da época 2, e $B=p$, da época 1. Esse estado é inconsistente, pois não corresponde ao fim de nenhuma delas.
+    \item \textbf{Após a recuperação.} O DONUTS aplica os registros da época 2, que estava incompleta, e a NVM volta a conter $A=y$ e $B=p$. O programa é retomado do ponto em que a época 1 terminou.
+\end{enumerate}
+
+O exemplo mostra o papel de cada elemento: a época reúne alterações que devem valer em conjunto, e o \textit{log} permite desfazê-las quando apenas parte delas chega à NVM\@. Na figura, os registros são criados durante a execução da época; a \autoref{sec:donutsestrategias} mostra que também podem ser criados durante a persistência.
+
+O DONUTS não emprega baterias nem outra forma de energia de reserva: o conteúdo das caches e dos \textit{buffers} pode ser perdido em uma falha sem comprometer a recuperação.
+
+\subsection{Componentes} \label{subsec:donutscomponentes}
+
+A \autoref{fig:donutsarquitetura} mostra os componentes do DONUTS, distribuídos em três pontos da hierarquia de memória.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/donuts/architecture}}
+    \caption[Componentes do DONUTS]{Componentes do DONUTS. Em verde, os elementos acrescentados ou modificados pelo mecanismo. A seta verde indica a cópia dos valores antigos para o \textit{log}.}
+    \label{fig:donutsarquitetura}
+\end{figure}
+
+\paragraph{Cache} A LLC determina o fim das épocas. Ela emprega a política de substituição LRU-R, que preserva os blocos sujos, e seu controlador gera os eventos de \textit{commit}. Além disso, cada bloco de cache recebe um campo EID (\textit{Epoch ID}), que armazena a época em que o bloco foi lido da NVM ou modificado pela última vez e permite rastrear a que época pertence cada dado.
+
+\paragraph{Controlador de memória} O controlador envia os blocos confirmados à NVM, por meio de um \textit{write buffer} convencional, e aciona o \textit{logging}, por meio de comandos acrescentados ao protocolo DDR\@. Na política híbrida, ele contém também o \textit{Epoch Predictor}, que escolhe a estratégia de \textit{logging} de cada época.
+
+\paragraph{Memória} Cada chip de NVM recebe um banco adicional, o banco de \textit{log}, para o qual são copiados os valores antigos. A cópia é feita dentro do chip.
+
+\subsection{Terminologia} \label{subsec:donutsterminologia}
+
+O restante do capítulo usa os termos da \autoref{tab:donutstermos}. A distinção mais importante é entre época confirmada e época persistida: a confirmação separa duas épocas, mas somente a persistência torna a primeira delas recuperável.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Terminologia das épocas]{Terminologia das épocas. Adaptada de Kruger et al.~\cite{kruger2023donuts}.}
+    \label{tab:donutstermos}
+    \begin{tabular}{@{}lp{10.5cm}@{}}
+        \toprule
+        \textbf{Termo} & \textbf{Definição} \\
+        \midrule
+        Época & Intervalo em que todas as escritas compartilham o mesmo EID \\
+        Época em execução & Época ainda não confirmada, cujo EID é igual ao do sistema (\textit{SystemEID}) \\
+        Época confirmada & Época encerrada, mas não necessariamente persistida na NVM \\
+        Época persistida & Época cujos dados foram totalmente gravados na NVM e à qual o sistema pode retornar (\textit{PersistedEID}) \\
+        Duração da época & Quantidade de tempo ou de instruções de uma época \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+
+%=====================================================================
+\section{\textit{Checkpoints} integrados à cache} \label{sec:donutscheckpoints}
+%=====================================================================
+
+\subsection{Épocas dinâmicas} \label{subsec:donutsdinamicas}
+
+Todo mecanismo baseado em épocas precisa decidir quando encerrá-las. A solução mais comum é adotar intervalos fixos, tipicamente de 30 milhões de instruções ou de 10 a 100~ms~\cite{kruger2023donuts}. Um intervalo fixo, porém, ignora o comportamento da aplicação. Se ela modificou poucos blocos, o \textit{checkpoint} é prematuro: adiá-lo permitiria acumular mais escritas e persisti-las de uma só vez.
+
+O DONUTS adota épocas dinâmicas, cuja duração depende de quanto a aplicação escreve. Aplicações que modificam muitos blocos preenchem a cache rapidamente e têm épocas curtas; aplicações que modificam poucos têm épocas longas e, portanto, menos \textit{checkpoints}. Esse comportamento resulta de dois elementos: a política de substituição LRU-R, que mantém os blocos modificados na cache, e as condições de \textit{commit}, que detectam quando não convém mais mantê-los.
+
+\subsection{Política de substituição LRU-R} \label{subsec:donutslrur}
+
+As políticas de substituição tradicionais escolhem a vítima sem considerar se ela está limpa ou suja (\autoref{subsec:PoliticasSubstituicao}). Para um mecanismo de \textit{crash consistency}, essa diferença é essencial: remover um bloco limpo não tem custo de escrita, enquanto remover um bloco sujo obriga a gravá-lo na NVM\@.
+
+A LRU-R (\textit{Least Recently Used Read}) explora essa diferença. Ela é baseada na LRU (\autoref{subsubsec:LRU}), com uma modificação: apenas blocos limpos podem ser removidos~\cite{kruger2021donuts}. Quando um novo bloco precisa ser alocado, a política procede da seguinte forma:
+
+\begin{enumerate}
+    \item se houver uma via livre no conjunto, ela é usada;
+    \item caso contrário, remove-se o bloco limpo menos recentemente usado;
+    \item se o conjunto tiver atingido o limiar de blocos sujos, a época é confirmada, o que torna todos os blocos limpos, e um deles é então removido.
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/donuts/lrur}}
+    \caption[Política de substituição LRU-R]{Política LRU-R em um conjunto de quatro vias, com limiar de 100\%. As letras r e w indicam leitura e escrita; blocos sujos em laranja.}
+    \label{fig:donutslrur}
+\end{figure}
+
+A \autoref{fig:donutslrur} ilustra esses três casos. Os quatro primeiros acessos ocupam as vias livres, e apenas A é modificado. No passo 5, é preciso remover um bloco para alocar E\@. A LRU removeria A, o menos recentemente usado; como A está sujo, a LRU-R remove B, o menos recentemente usado entre os limpos. Pelo mesmo motivo, C é removido no passo 6. No passo 7, a escrita em D torna sujos todos os blocos do conjunto. Quando G precisa ser alocado, não há bloco limpo a remover, e a época é confirmada (passo 8a). Todos os blocos voltam ao estado limpo, e A pode finalmente ser removido para dar lugar a G (passo 8b), que já pertence à época seguinte.
+
+O exemplo evidencia o efeito da política. Com a LRU, A teria sido gravado na NVM já no passo 5. Com a LRU-R, os quatro blocos sujos permaneceram na cache até o fim da época, e qualquer nova escrita neles teria sido absorvida pela cache. Retendo os blocos sujos por mais tempo, a LRU-R evita escritas excessivas na NVM e prolonga as épocas~\cite{kruger2021donuts, kruger2023donuts}.
+
+A modificação não depende da LRU\@. Outras políticas, como a aleatória, podem servir de base, desde que também restrinjam as vítimas aos blocos limpos~\cite{kruger2021donuts}.
+
+\subsection{\textit{Coalescing} de escritas} \label{subsec:donutscoalescing}
+
+Manter os blocos sujos na cache proporciona, de forma automática, o \textit{coalescing} de escritas, isto é, a combinação de várias escritas a um mesmo endereço em uma só. Suponha que um bloco contenha um contador, incrementado mil vezes durante uma época. Se cada incremento fosse persistido, haveria mil escritas na NVM\@. No DONUTS, os incrementos modificam apenas a cópia que está na cache, e somente o valor final é gravado na NVM, em uma única escrita. Os valores intermediários não precisam ser persistidos, pois a recuperação restaura apenas estados correspondentes ao fim de uma época.
+
+O efeito é semelhante ao da otimização que o CCHL denomina consolidação (\textit{consolidation}), em que transações sucessivas que atualizam os mesmos dados são combinadas para que apenas um valor de cada dado seja registrado~\cite{wei2020cchl}. No DONUTS, ele decorre da própria natureza das épocas.
+% Terminologia: no CCHL, "log coalescing" é outra coisa (unir registros de endereços contíguos); o efeito descrito aqui corresponde ao "consolidation" do CCHL.
+% O autor usa "coalescing", no sentido usual de write buffers (booleano m_coalescing de WriteBufferPerfModel).
+
+\subsection{Condições de \textit{commit}} \label{subsec:donutscondicoes}
+
+Um \textit{commit} ocorre quando qualquer uma das condições abaixo é satisfeita~\cite{kruger2023donuts}:
+
+\begin{enumerate}[label=\Alph*)]
+    \item \textbf{Limiar do conjunto associativo.} Um dos conjuntos da LLC atinge um percentual de blocos sujos. É a situação da \autoref{fig:donutslrur}, em que o conjunto deixa de ter blocos que possam ser removidos.
+    \item \textbf{Limiar da capacidade da cache.} A LLC, considerada como um todo, atinge um percentual de blocos sujos.
+    \item \textbf{\textit{Watchdog}.} A época atinge uma duração máxima, medida em tempo (\textit{timeout}) ou em número de instruções.
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    \input{figures/donuts/thresholds}
+    \caption[Limiares de \textit{commit}]{Limiares de \textit{commit} em uma LLC com quatro conjuntos de quatro vias. R indica bloco limpo e W, bloco sujo. Adaptada de Kruger et al.~\cite{kruger2023donuts}.}
+    \label{fig:donutslimiares}
+\end{figure}
+
+As condições A e B observam a mesma grandeza, a quantidade de blocos sujos, em escalas diferentes, e uma não substitui a outra. Na \autoref{fig:donutslimiares}a, com limiar de 75\% por conjunto, o conjunto 2 está no limite, embora a cache tenha apenas 5 de seus 16 blocos sujos: os acessos concentraram-se em poucos conjuntos. Na \autoref{fig:donutslimiares}b, com limiar de 50\% para a cache, ocorre o contrário: nenhum conjunto está próximo dos 75\%, mas metade dos blocos da cache está suja. Nas duas situações, a alocação de um novo bloco provoca o \textit{commit}.
+
+A condição C trata das aplicações que escrevem pouco. Como seus blocos sujos demorariam a atingir os limiares, o último \textit{checkpoint} ficaria cada vez mais defasado~\cite{kruger2023logging}. O \textit{watchdog} impede que isso ocorra, pois limita a duração da época mesmo que a cache não sature. Os intervalos fixos, que em outros mecanismos são o critério principal, servem no DONUTS apenas como limite superior.
+
+Todos esses valores são configuráveis. Na configuração adotada nos trabalhos publicados, o limiar é de 100\% para o conjunto associativo e de 75\% para a capacidade da cache, e o \textit{timeout}, de 50~ms. O limiar do conjunto foi escolhido por análise de sensibilidade~\cite{kruger2023donuts}.
+% [DATA_NEEDED: limite de instruções do watchdog usado na avaliação da tese (30M no TCC do Brant).]
+
+\subsection{O evento de \textit{commit}} \label{subsec:donutscommit}
+
+Quando uma das condições é satisfeita, o DONUTS marca todos os blocos sujos da cache para serem persistidos, devolve-os ao estado limpo e incrementa o EID do sistema, o que dá início à nova época~\cite{kruger2021donuts}.
+
+Essa operação difere de um \textit{flush} convencional em um aspecto importante: os blocos não são invalidados, apenas passam de sujos a limpos. A diferença traz dois benefícios. Por permanecerem na cache, os blocos continuam a atender acessos futuros, prováveis em razão da localidade temporal. Por estarem limpos, podem ser removidos pela LRU-R assim que for preciso espaço~\cite{kruger2023donuts}.
+
+
+%=====================================================================
+\section{Persistência assíncrona} \label{sec:donutspersistencia}
+%=====================================================================
+
+O \textit{commit} apenas separa as épocas; resta gravar seus dados na NVM\@. Se a aplicação tivesse de esperar por essas gravações, a persistência estaria no caminho crítico da execução, justamente o que a primeira questão de pesquisa procura evitar.
+
+\subsection{Sobreposição de épocas} \label{subsec:donutssobreposicao}
+
+Para não bloquear a aplicação, o DONUTS sobrepõe as épocas: enquanto uma executa, a anterior é persistida em segundo plano. As épocas são independentes, e suas fases não precisam ser sincronizadas~\cite{kruger2023donuts}. A \autoref{fig:donutsfluxo} mostra a passagem por três épocas em uma LLC com dois conjuntos:
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/donuts/flow}}
+    \caption[Fluxo de execução com épocas sobrepostas]{Fluxo de execução com épocas sobrepostas. R indica bloco limpo; W, bloco sujo; e $R^w$, bloco confirmado, que voltou ao estado limpo. As cores indicam a época de cada bloco. Adaptada de Kruger et al.~\cite{kruger2023donuts}.}
+    \label{fig:donutsfluxo}
+\end{figure}
+
+\begin{enumerate}
+    \item A época 1 está em execução, e um dos conjuntos atinge o limiar (condição A). A época é confirmada.
+    \item Os blocos sujos da época 1 são enviados ao \textit{write buffer} e voltam ao estado limpo ($R^w$). O bloco menos recentemente usado é substituído pelo primeiro bloco da época 2, que já está em execução.
+    \item As duas épocas avançam ao mesmo tempo. Na cache, os blocos da época 2 ocupam aos poucos o lugar dos blocos da época 1; em segundo plano, o \textit{write buffer} grava na NVM os dados da época 1.
+    \item A época 1 já foi persistida, e a cache contém apenas blocos da época 2. Um conjunto atinge novamente o limiar.
+    \item A época 2 é confirmada, e a época 3 começa, como no passo 2.
+    \item Os dados da época 2 são persistidos enquanto a época 3 executa, como no passo 3.
+\end{enumerate}
+
+\subsection{\textit{Write buffer}} \label{subsec:donutswritebuffer}
+
+Como todos os blocos de uma época são persistidos juntos, o DONUTS realiza um \textit{group-commit}, técnica conhecida em sistemas de bancos de dados que agrupa transações e as persiste de uma só vez para amortizar o custo da persistência~\cite{kruger2023donuts}. As gravações passam pelo \textit{write buffer}, cujo tamanho determina quantos blocos são enviados à NVM por vez.
+
+O \textit{write buffer} pode atrasar a execução em uma situação: se a época corrente precisar alocar um bloco e o \textit{buffer} estiver cheio de gravações pendentes, é preciso forçar seu esvaziamento antes de prosseguir. Isso é raro; na execução de um bilhão de instruções do \texttt{gcc}, por exemplo, ocorreu oito vezes. Se necessário, o efeito pode ser atenuado por estratégias que mantenham a ocupação do \textit{buffer} abaixo de um limite, como 80\% de sua capacidade~\cite{kruger2023donuts}.
+
+
+%=====================================================================
+\section{\textit{Logging} via PIM} \label{sec:donutspim}
+%=====================================================================
+
+As gravações em segundo plano podem ser interrompidas por uma falha, deixando na NVM apenas parte dos dados de uma época. Para que essa época possa ser desfeita, o valor antigo de cada bloco é preservado em um \textit{log}.
+
+\subsection{Por que registrar na memória} \label{subsec:donutsundo}
+
+Entre as técnicas da \autoref{sec:tecnicas}, o DONUTS adota o \textit{undo logging} porque nele os dados são sempre gravados em seus endereços originais. Com isso, dispensa as tabelas de tradução que o \textit{redo logging} exige para localizar a versão mais recente de cada dado~\cite{kruger2023donuts}. O ponto fraco da técnica é a ordem imposta às operações: o valor antigo precisa ser lido e registrado antes que o novo seja gravado.
+
+Nos esquemas tradicionais, essa sequência é cara porque a memória é passiva: mesmo para copiar um dado entre dois de seus endereços, o controlador precisa enviar comandos para abrir a origem e, depois, para abrir o destino e gravar a cópia. O DONUTS elimina essa intermediação. Para acessar um dado, o controlador já envia à memória os comandos que abrem a linha em que ele está, e o DONUTS usa esse mesmo acesso como gatilho para copiar o dado para o \textit{log}~\cite{kruger2023donuts}. O registro é criado em segundo plano e não ocupa o canal de memória, como visto na \autoref{fig:pimlogging}.
+
+\subsection{Módulo de memória} \label{subsec:donutsmodulo}
+
+A \autoref{fig:donutsmodulo} mostra o módulo de memória do DONUTS\@. A única adição é um banco de \textit{log} em cada chip. Esses bancos ficam fora do espaço de endereçamento das aplicações e são visíveis apenas ao DONUTS\@.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{0.95\textwidth}{!}{\input{figures/donuts/module}}
+    \caption[Módulo de memória do DONUTS]{Módulo de memória do DONUTS, com um banco de \textit{log} em cada chip. Adaptada de Kruger et al.~\cite{kruger2023donuts}.}
+    \label{fig:donutsmodulo}
+\end{figure}
+
+A presença de um banco de \textit{log} em todos os chips decorre da forma como o protocolo DDR realiza os acessos. Para atender a uma requisição, o controlador ativa todos os chips do \textit{rank} de destino, que operam em conjunto sobre o mesmo banco, cada um transferindo 8 bits. Um bloco está, portanto, distribuído entre os chips, e cada chip copia para o seu próprio banco de \textit{log} a parte que armazena.
+
+\subsection{Comandos} \label{subsec:donutscomandos}
+
+O controlador aciona o \textit{logging} com quatro comandos, acrescentados aos do protocolo DDR\@. A \autoref{tab:donutscomandos} apresenta ambos.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Comandos do controlador de memória]{Comandos enviados pelo controlador à memória. Em negrito, os acrescentados pelo DONUTS\@. Adaptada de Kruger et al.~\cite{kruger2023donuts}.}
+    \label{tab:donutscomandos}
+    \begin{tabular}{@{}llp{9cm}@{}}
+        \toprule
+        \textbf{Comando} & \textbf{Nome} & \textbf{Descrição} \\
+        \midrule
+        \texttt{NOP} & \textit{No operation} & Ignora todas as entradas \\
+        \texttt{ACT} & \textit{Activate} & Ativa uma linha em um banco \\
+        \texttt{RD} & \textit{Read} & Inicia uma leitura em uma linha ativa \\
+        \texttt{WR} & \textit{Write} & Inicia uma escrita em uma linha ativa \\
+        \texttt{PRE} & \textit{Precharge} & Fecha uma linha em um banco \\
+        \midrule
+        \textbf{\texttt{LRD}} & \textit{Log and read} & Cria um registro de \textit{log} e inicia uma leitura em uma linha ativa \\
+        \textbf{\texttt{LWR}} & \textit{Log and write} & Cria um registro de \textit{log} e inicia uma escrita em uma linha ativa \\
+        \textbf{\texttt{LOG}} & \textit{Create log entry} & Monta os metadados de endereço do registro \\
+        \textbf{\texttt{CKP}} & \textit{Checkpoint} & Fecha os \textit{row buffers} dos bancos de \textit{log} e cria um \textit{checkpoint} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Os comandos \texttt{LRD} e \texttt{LWR} substituem \texttt{RD} e \texttt{WR} nos acessos que devem gerar um registro: além de ler ou escrever, copiam o dado original para o banco de \textit{log}. O comando \texttt{LOG} completa o registro com seus metadados: o endereço físico do dado, sem o qual não seria possível restaurá-lo, o EID da época e um código de verificação, usados na recuperação. Por fim, o comando \texttt{CKP}, enviado no \textit{commit}, faz com que os registros ainda pendentes sejam gravados.
+
+\subsection{Sequência de um acesso} \label{subsec:donutssequencia}
+
+A \autoref{fig:donutscomandos} detalha a sequência de comandos de um acesso de leitura com \textit{logging} e as latências envolvidas.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/donuts/commands}}
+    \caption[Sequência de comandos durante uma época]{Sequência de comandos durante uma época, até o \textit{commit}. Adaptada de Kruger et al.~\cite{kruger2023donuts}.}
+    \label{fig:donutscomandos}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{Ativação.} O comando \texttt{ACT} ativa a linha solicitada. Os amplificadores leem o conteúdo das células e o armazenam no \textit{row buffer}, com latência tRAS\@. Esse passo só é necessário quando o dado não está na linha já ativa.
+    \item \textbf{Leitura.} O comando \texttt{LRD} seleciona uma coluna da linha ativa, com latência $\mathrm{tCAS}_{data}$. Ao contrário de um \texttt{RD}, ele envia o dado simultaneamente ao \textit{buffer} de saída e ao de \textit{log}.
+    \item \textbf{Formação do endereço.} Os bits de banco e de linha, recebidos com o \texttt{ACT}, e os de coluna, recebidos com o \texttt{LRD}, foram guardados em um registrador temporário. Concatenados, eles formam o endereço físico do dado.
+    \item \textbf{Saída.} O dado é enviado ao processador. A partir daqui, a aplicação já foi atendida.
+    \item \textbf{Registro.} Após o comando \texttt{LOG}, o dado é unido aos metadados, formando o registro, que é gravado no banco de \textit{log} em segundo plano.
+    \item \textbf{\textit{Checkpoint}.} Os passos anteriores se repetem durante toda a época. No \textit{commit}, o comando \texttt{CKP} faz com que os registros ainda presentes nos \textit{row buffers} de \textit{log} sejam gravados nas células.
+\end{enumerate}
+
+\subsection{Compatibilidade com o padrão DDR} \label{subsec:donutsddr}
+
+Executar o \textit{logging} na memória exige modificá-la, o que levanta a questão de quão viável é essa modificação. O DONUTS a restringe ao que é comum às diferentes tecnologias de NVM, apoiando-se no padrão DDR\@.
+
+Por serem tecnologias emergentes, as NVMs não têm um padrão de interface próprio. Seus fabricantes podem criar um sistema de memória desde o início, com microarquitetura, interface e protocolo específicos, ou adaptar a NVM ao padrão DDR, já consolidado na indústria. A primeira opção obrigaria os fabricantes de processadores a desenvolver novos controladores para cada tecnologia. A segunda, ainda que não leve ao projeto ideal, facilita a integração aos sistemas existentes, e as informações públicas disponíveis indicam que ela tem sido a preferida~\cite{kruger2023donuts}.
+
+Seguindo esse padrão, uma NVM e uma DRAM diferem essencialmente no tipo de célula. A organização do módulo em \textit{ranks}, bancos, matrizes, linhas, colunas e \textit{buffers} é praticamente a mesma. Como o DONUTS modifica apenas componentes externos aos circuitos das células, ele independe da tecnologia de NVM empregada~\cite{kruger2023donuts}.
+
+\subsection{Custo do \textit{logging}} \label{subsec:donutscusto}
+
+Gravar cada registro individualmente nas células seria caro. Por isso, os \textit{row buffers} dos bancos de \textit{log} são mantidos abertos e acumulam registros sucessivos, que só são gravados nas células em dois casos: quando o \textit{buffer} atinge sua capacidade ou quando chega um \texttt{CKP}\@. Fora deles, o \textit{logging} não acrescenta latência ao acesso. Quando um deles ocorre, o custo é o de uma escrita em uma linha já aberta, $\mathrm{tCAS}_{log}$~\cite{kruger2023donuts, kruger2023logging}.
+
+O PIM, contudo, não torna o \textit{logging} gratuito. Os registros deixam de ocupar o canal de memória, mas continuam sendo escritos na NVM e passam a ocupar sua largura de banda \textit{interna}. Reduzir a quantidade de registros continua sendo relevante, e é o que motiva a próxima seção.
+
+
+%=====================================================================
+\section{Estratégias de \textit{logging}} \label{sec:donutsestrategias}
+%=====================================================================
+
+A seção anterior mostrou que o \textit{logging} é acionado por um acesso à memória. Falta definir qual. Um bloco modificado pela aplicação passa por dois acessos à NVM: a \textit{leitura} que o traz para a cache e a \textit{escrita} que o devolve à memória depois do \textit{commit}. Nos dois, a linha que contém o valor antigo é aberta, e o registro pode ser criado. Daí resultam as duas estratégias do DONUTS, mostradas na \autoref{fig:donutspassos}: a LoR registra na leitura, durante a execução da época, e a LoW registra na escrita, durante a persistência. O restante do mecanismo é o mesmo: em ambas, os valores modificados são escritos na NVM ao final da época, e o \textit{logging} ocorre em segundo plano.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/donuts/logging_steps}}
+    \caption[Passos das estratégias LoR e LoW]{Passos das estratégias de \textit{logging}, para um bloco $A$ cujo valor passa de $x$ para $y$. Em azul, os eventos desencadeados pela leitura; em vermelho, pela modificação; em verde, pelo \textit{commit}. Adaptada de Kruger et al.~\cite{kruger2023logging}.}
+    \label{fig:donutspassos}
+\end{figure}
+
+\subsection{\textit{Logging-on-Read} (LoR)} \label{subsec:donutslor}
+
+A LoR é a estratégia original do DONUTS~\cite{kruger2023donuts}. Na \autoref{fig:donutspassos}a, a LLC solicita o bloco $A$ (passo 1), e a memória responde com seu valor, $x$ (passo 2). Ao atender a requisição, a memória se antecipa e copia $x$ para o \textit{log} (passo 3). Durante a época, a aplicação modifica $A$ para $y$, e o bloco torna-se sujo na LLC (passo 4). No \textit{commit}, $y$ é enviado ao \textit{write buffer} (passo 5) e, depois, gravado na NVM (passo 6), sem nenhum comando adicional, pois o registro já existe.
+
+A vantagem da LoR é distribuir os registros ao longo da execução da época. Sua desvantagem decorre da antecipação: no momento da leitura, não se sabe se o bloco será modificado. A LoR registra todos os blocos lidos da NVM, inclusive os que nunca mudam. Esses registros desnecessários ocupam a largura de banda interna da memória, consomem energia, reduzem a vida útil do dispositivo e aumentam o espaço de \textit{log}. Não se trata de um caso raro: nas aplicações do SPEC CPU2017, os acessos de leitura são quase o dobro dos de escrita~\cite{kruger2023logging}.
+
+\subsection{\textit{Logging-on-Write} (LoW)} \label{subsec:donutslow}
+
+A LoW adia o registro para o momento em que se sabe que ele é necessário: a escrita~\cite{kruger2023logging}. Na \autoref{fig:donutspassos}b, o bloco é solicitado e lido sem que nada seja registrado (passos 1 e 2). Após a modificação na cache (passo 3) e o \textit{commit} (passo 4), a escrita de $y$ na NVM faz com que o valor antigo, $x$, seja primeiro copiado para o \textit{log} (passo 5) e só então substituído (passo 6).
+
+A cópia aproveita a forma como a memória realiza as escritas, uma sequência de leitura, modificação e escrita (\textit{read-modify-write}). Ao abrir a linha, a memória copia seu conteúdo para o \textit{row buffer}; a modificação é feita nesse \textit{buffer}, e só depois o resultado é gravado de volta nas células. O valor antigo está, portanto, disponível no \textit{row buffer} antes de ser modificado~\cite{kruger2023logging}.
+
+A vantagem da LoW é registrar somente os blocos efetivamente modificados. Sua desvantagem é concentrar os registros na fase de persistência, o que aumenta o tempo de espera na fila durante as escritas nos bancos de \textit{log}. Esse efeito é atenuado porque tais operações ocorrem fora do caminho crítico da execução~\cite{kruger2023logging}.
+
+\subsection{Comparação} \label{subsec:donutscomparacao}
+
+A \autoref{fig:donutslorlow} compara as estratégias em uma mesma época, na qual a aplicação lê os blocos $A$ e $B$, mas modifica apenas $A$, como na época 1 do exemplo. A LoR cria dois registros durante a execução, dos quais um, o de $B$, é desnecessário. A LoW cria apenas o de $A$, mas somente depois do \textit{commit}. A \autoref{tab:donutslorlow} resume as diferenças.
+
+\begin{figure}[!htb]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/donuts/lor_low}}
+    \caption[Comparação entre LoR e LoW em uma época]{Uma mesma época sob as estratégias LoR e LoW\@. $x$ e $p$ são os valores antigos de $A$ e $B$, e $y$, o novo valor de $A$. Em verde, os registros necessários; em vermelho, o desnecessário.}
+    \label{fig:donutslorlow}
+\end{figure}
+
+\begin{table}[!htb]
+    \centering
+    \caption[Comparação entre LoR e LoW]{Comparação entre as estratégias de \textit{logging}.}
+    \label{tab:donutslorlow}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        & \textbf{LoR} & \textbf{LoW} \\
+        \midrule
+        Evento que gera o registro & leitura da NVM ou escrita na LLC & escrita na NVM \\
+        Blocos registrados & os lidos e os modificados & apenas os modificados \\
+        Fase em que ocorre & execução & persistência \\
+        Distribuição dos registros & diluída na época & concentrada após o \textit{commit} \\
+        Principal custo & registros desnecessários & espera nos bancos de \textit{log} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+
+%=====================================================================
+\section{Política híbrida} \label{sec:donutshibrida}
+%=====================================================================
+
+\subsection{Motivação} \label{subsec:donutsmotivacao}
+
+Nenhuma das estratégias é a melhor em todos os casos. Na avaliação publicada~\cite{kruger2023logging}, a LoW reduziu os registros em mais de 97\% no \texttt{mcf}, em que predominam as leituras, mas em apenas 3,58\% no \texttt{cam4}, em que a LoR teve desempenho melhor. Na \texttt{cholesky}, em que 53\% dos acessos à memória são escritas, a LoW chegou a gerar 11\% mais registros que a LoR\@.
+
+A política híbrida procura reunir as vantagens das duas, escolhendo a mais adequada a cada época conforme a quantidade de escritas do trecho de programa em execução:
+
+\begin{itemize}
+    \item \textbf{Muitas escritas: LoR\@.} Como a maior parte dos blocos lidos será modificada, a maior parte dos registros antecipados será necessária. A LoR aproveita a execução da época para adiantar esse trabalho.
+    \item \textbf{Poucas escritas: LoW\@.} A LoR criaria muitos registros desnecessários. A LoW evita-os, e sua desvantagem torna-se pequena, pois, com poucos blocos a registrar, a concentração dos registros na persistência não provoca atrasos altos na fila.
+\end{itemize}
+
+A política híbrida não altera o momento do \textit{checkpoint}, que continua sendo determinado pelas condições de \textit{commit} (\autoref{subsec:donutscondicoes}). Ela determina apenas o momento do \textit{logging}.
+
+\subsection{\textit{Epoch Predictor}} \label{subsec:donutspreditor}
+
+A estratégia precisa ser escolhida no início da época, uma vez que, na LoR, os registros são criados desde as primeiras leituras. A quantidade de escritas, porém, só é conhecida no fim. O DONUTS precisa, então, prevê-la, e o faz com base no histórico: se um trecho de código realizou muitas escritas na última vez em que foi executado, é provável que volte a fazê-lo.
+
+Esse histórico é mantido pelo \textit{Epoch Predictor}, uma pequena cache associativa por conjunto, situada no controlador de memória. Cada entrada identifica uma região do programa, isto é, um trecho contíguo de código cujas instruções têm em comum os bits mais significativos do contador de programa (PC). A LoW é a estratégia padrão, e a cache do preditor guarda somente as regiões em que a LoR é mais indicada. A presença de uma região na cache já é, portanto, a resposta: se está presente, usa-se LoR; se está ausente, usa-se LoW\@.
+
+O preditor atua no início e no fim de cada época, em quatro passos, mostrados na \autoref{fig:donutspreditor}:
+
+\begin{enumerate}
+    \item \textbf{Consulta.} No início da época, o DONUTS obtém os bits mais significativos do PC corrente e procura a região correspondente na cache do preditor.
+    \item \textbf{Escolha.} Se a região está presente, a época usa LoR; se está ausente, usa LoW\@.
+    \item \textbf{Verificação.} No fim da época, o DONUTS verifica, pela quantidade de escritas realizadas, se a previsão estava correta.
+    \item \textbf{Atualização.} Se a região deve usar LoR, ela é inserida na cache, caso ainda não esteja. Se deve usar LoW, é removida, caso esteja, e volta à estratégia padrão.
+\end{enumerate}
+
+\begin{figure}[!htb]
+    \centering
+    \resizebox{0.95\textwidth}{!}{\input{figures/donuts/predictor}}
+    \caption[\textit{Epoch Predictor}]{Funcionamento do \textit{Epoch Predictor} em uma época. Cada entrada $r_i$ identifica uma região do programa.}
+    \label{fig:donutspreditor}
+\end{figure}
+% [AUTHOR_INPUT: em multi-core há um PC corrente por núcleo; indicar qual identifica a região.]
+% Terminologia: o código chama esse parâmetro de write_amplification, mas o Capítulo 2 define amplificação de escrita como o aumento
+% das escritas em relação às da aplicação. Como o critério é a quantidade de escritas da época, o texto usa "quantidade de escritas".
+
+Quando um conjunto do preditor está cheio, a inserção de uma região remove outra, que volta à estratégia padrão. O número de entradas, a associatividade, o tamanho das regiões e a quantidade de escritas a partir da qual se indica a LoR são parâmetros do preditor, calibrados por análise de sensibilidade (\autoref{ch:Evaluation}).
+% [DATA_NEEDED: resultados da análise de sensibilidade do preditor, para o Capítulo 5.]
+
+\subsection{Exemplo} \label{subsec:donutsexemplo}
+
+A \autoref{tab:donutsexemplo} acompanha um programa hipotético que alterna entre duas regiões: $r_1$, que realiza muitas escritas, e $r_2$, que realiza poucas. Inicialmente, a cache do preditor está vazia.
+
+\begin{table}[!htb]
+    \centering
+    \caption[Exemplo de uso do \textit{Epoch Predictor}]{Exemplo hipotético de uso do \textit{Epoch Predictor} ao longo de seis épocas.}
+    \label{tab:donutsexemplo}
+    \begin{tabular}{@{}cccccll@{}}
+        \toprule
+        & & \multicolumn{2}{c}{\textbf{Início da época}} & \multicolumn{3}{c}{\textbf{Fim da época}} \\
+        \cmidrule(lr){3-4} \cmidrule(l){5-7}
+        \textbf{Época} & \textbf{Região} & \textbf{Na cache?} & \textbf{Estratégia} & \textbf{Escritas} & \textbf{Previsão} & \textbf{Atualização} \\
+        \midrule
+        1 & $r_1$ & não & LoW & muitas & incorreta & insere $r_1$ \\
+        2 & $r_2$ & não & LoW & poucas & correta & --- \\
+        3 & $r_1$ & sim & LoR & muitas & correta & --- \\
+        4 & $r_2$ & não & LoW & poucas & correta & --- \\
+        5 & $r_1$ & sim & LoR & poucas & incorreta & remove $r_1$ \\
+        6 & $r_1$ & não & LoW & poucas & correta & --- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Na época 1, $r_1$ ainda não é conhecida, e o preditor usa a estratégia padrão. Ao fim da época, constata-se que a região realizou muitas escritas e que a LoR teria sido mais adequada, de modo que $r_1$ é inserida na cache. Quando volta a executar, na época 3, a região já usa LoR\@. A região $r_2$, por sua vez, escreve pouco e nunca precisa ser inserida.
+
+Na época 5, o comportamento de $r_1$ muda, e ela passa a realizar poucas escritas. A previsão erra, o erro é detectado ao fim da época, e $r_1$ é removida da cache. Na época 6, a região volta a usar LoW\@. O preditor, portanto, não apenas aprende o comportamento das regiões, como também se adapta quando ele muda.
+
+Os erros de previsão afetam apenas o desempenho: usar LoR quando o adequado seria LoW cria registros desnecessários; usar LoW quando o adequado seria LoR concentra os registros na persistência. A capacidade de recuperação não é afetada, pois as duas estratégias registram os valores antigos. Para isso, a estratégia escolhida acompanha a época até o fim de sua persistência. Se a época 1 usa LoW e a época 2 usa LoR, as gravações da época 1 continuam a gerar registros, mesmo que a época 2 já esteja em execução.
+
+
+%=====================================================================
+\section{Garantias de consistência} \label{sec:donutsgarantias}
+%=====================================================================
+
+As seções anteriores descreveram o funcionamento normal do DONUTS\@. Esta seção trata das situações que exigem cuidado, como um bloco modificado em duas épocas seguidas ou um \textit{commit} com vários núcleos. Para que o sistema possa sempre ser recuperado, o DONUTS garante que:
+
+\begin{itemize}
+    \item todo bloco modificado em uma época tem seu valor antigo registrado (\autoref{subsec:donutsremodificados});
+    \item o registro é gravado antes que o novo valor substitua o antigo (\autoref{subsec:donutsordem});
+    \item os registros são preservados enquanto puderem ser necessários (\autoref{subsec:donutsregioes});
+    \item todos os núcleos mudam de época no mesmo ponto da execução (\autoref{subsec:donutsmulticore});
+    \item nenhum dado é enviado para fora do sistema antes que sua época seja persistida (\autoref{subsec:donutses}).
+\end{itemize}
+
+\subsection{Blocos que permanecem na cache} \label{subsec:donutsremodificados}
+
+Na LoW, o registro é criado a cada escrita na NVM, e nenhum bloco modificado deixa de ser registrado. Na LoR, há um caso a tratar. Como os blocos confirmados permanecem na LLC (\autoref{subsec:donutscommit}), um bloco pode ser modificado na época seguinte sem ser lido novamente da NVM\@. É o que ocorre com $A$ na \autoref{fig:donutsexemplobase}: o bloco termina a época 1 com o valor $y$, continua na cache e é alterado para $z$ na época 2. Sem uma nova leitura, $y$ não seria registrado e, após a falha, não haveria como restaurá-lo.
+
+Por isso, na LoR, o DONUTS também observa a primeira modificação de cada bloco na época, que o protocolo de coerência indica pela passagem de um estado limpo para o modificado. Nesse momento, ele compara o EID do bloco com o do sistema:
+
+\begin{itemize}
+    \item \textbf{EIDs iguais:} o bloco foi lido da NVM na época atual e, portanto, já foi registrado. Nada é feito.
+    \item \textbf{EIDs diferentes:} o bloco está na cache desde uma época anterior. O DONUTS solicita o \textit{logging} e atualiza o EID do bloco.
+\end{itemize}
+
+As modificações seguintes encontram o bloco já no estado modificado e não geram novos registros. Se $A$ for alterado vinte vezes na época 2, somente a primeira alteração solicita o \textit{logging}. É o suficiente, pois o único valor que pode vir a ser restaurado é o do fim da época anterior.
+
+A solicitação é atendida por um \texttt{LRD} com a saída desativada, seguido de um \texttt{LOG}: a memória copia o valor antigo para o \textit{log}, mas não o envia ao processador, que não precisa dele. Esse modo é selecionado por um bit do comando, como já ocorre no \texttt{RD} do protocolo DDR, em que um bit indica se a linha deve ser fechada ao final do acesso (\textit{auto-precharge}). A cópia interna, sem uso do canal, tem precedente no RowClone~\cite{seshadri2013rowclone}.
+
+O custo em hardware é baixo. Os bits de estado já são mantidos pelo protocolo de coerência, e o EID já faz parte do DONUTS\@. São necessários apenas dois cuidados: um valor de EID não pode ser reutilizado enquanto houver na cache blocos da época antiga que o usou; e, em protocolos como o MESI, a cache privada precisa informar à LLC quando um bloco passa do estado exclusivo (\textit{exclusive}) para o modificado.
+% [AUTHOR_INPUT: regra definida pelo autor em 08/12/2026; não consta dos artigos nem, até onde se verificou, do código publicado. O LRD com saída desativada foi proposto na mesma data. Validar com os orientadores e implementar antes de medir a LoR no Capítulo 5.]
+
+\subsection{Ordem das gravações} \label{subsec:donutsordem}
+
+O \textit{write buffer} e os \textit{row buffers} são voláteis. Por isso, é preciso controlar a ordem em que seu conteúdo chega às células da NVM\@.
+
+\paragraph{Na LoR} O \textit{write buffer} atende as operações em ordem de chegada, e tanto as solicitações de \textit{logging} da \autoref{subsec:donutsremodificados} quanto o comando \texttt{CKP} passam por ele. No exemplo da \autoref{fig:donutsexemplobase}, as operações sobre $A$ chegam à NVM na seguinte ordem:
+
+\begin{enumerate}
+    \item a escrita de $y$, enviada após o \textit{commit} da época 1;
+    \item o \textit{logging} de $y$, solicitado na primeira modificação de $A$ na época 2;
+    \item o comando \texttt{CKP}, enviado no \textit{commit} da época 2, que grava o registro nas células;
+    \item a escrita de $z$, enviada após esse \textit{commit}.
+\end{enumerate}
+
+Assim, $y$ já está na NVM quando é copiado para o \textit{log}, e o registro já está gravado quando $z$ o substitui. Se o \textit{logging} fosse atendido antes da escrita de $y$, a memória copiaria $x$, um valor ainda mais antigo. A aplicação não espera por essas operações, a menos que o \textit{write buffer} esteja cheio. Duas situações seguem a mesma ordem. Se um bloco da época 1 ainda não enviado ao \textit{buffer} for modificado na época 2, seu valor é enviado antes da modificação. E, se um bloco for lido enquanto seu valor ainda está no \textit{buffer}, o próprio \textit{buffer} o fornece, e o \textit{logging} entra na fila. Pela mesma razão, o \textit{buffer} não pode combinar escritas de épocas diferentes ao mesmo endereço, pois o valor final de cada época precisa chegar à NVM\@.
+% [AUTHOR_INPUT: ordenação pelo write buffer (FIFO) proposta em 08/12/2026 a pedido do autor; validar com os orientadores. O código público (WriteBufferPerfModel) combina escritas comparando só o endereço, não a época: ajustar, e confirmar se a opção esteve ativa nos experimentos.]
+
+\paragraph{Na LoW} O valor antigo e o novo passam por \textit{row buffers} diferentes: $y$ fica no de \textit{log}, e $z$, no de dados. Enquanto nenhum deles é fechado, as células ainda contêm $y$. O controlador sempre fecha primeiro o \textit{row buffer} de \textit{log}, e $y$ pode ser recuperado qualquer que seja o momento da falha:
+
+\begin{itemize}
+    \item \textbf{antes do fechamento do \textit{log}:} o registro se perde, mas as células de dados ainda contêm $y$;
+    \item \textbf{entre os dois fechamentos:} as células de dados contêm $y$, e o registro já está gravado;
+    \item \textbf{durante ou após o fechamento dos dados:} $z$ pode ter substituído $y$, mas o registro permite restaurá-lo.
+\end{itemize}
+
+Para isso, o controlador mantém um bit por banco, que indica se a linha aberta tem registros ainda não gravados. Antes de fechar uma linha com o bit ativo, ele envia um \texttt{PRE} ao banco de \textit{log}. Um único fechamento grava todos os registros acumulados e atende, assim, às linhas abertas em vários bancos.
+% [AUTHOR_INPUT: ordem de fechamento proposta em 08/12/2026 a pedido do autor; validar com os orientadores e implementar antes de medir a LoW no Capítulo 5. Premissa: a NVM grava as células só ao fechar a linha, como descrito no artigo do SBAC-PAD.]
+
+\subsection{Regiões de \textit{log}} \label{subsec:donutsregioes}
+
+O \textit{log} de cada época é registrado em uma região diferente da usada pela época anterior. As regiões são usadas de forma circular: com duas, por exemplo, uma recebe os registros das épocas ímpares, e a outra, os das épocas pares.
+
+Uma região só pode ser reutilizada depois que sua época é persistida, pois, até então, seus registros podem ser necessários. Com duas regiões, uma época executa enquanto a anterior é persistida. Se a época em execução precisar ser confirmada antes do fim dessa persistência, o \textit{commit} espera que ela termine. Como as épocas são persistidas uma após a outra, um número maior de regiões serve apenas para evitar essa espera. Além disso, se uma região estiver prestes a se esgotar, o \textit{commit} da época em execução é antecipado.
+% [DATA_NEEDED: frequência com que um commit encontra a época anterior ainda em persistência (o autor observou que é raro); número e tamanho das regiões usados na avaliação.]
+
+\subsection{Sistemas \textit{multi-core}} \label{subsec:donutsmulticore}
+
+Em um sistema \textit{multi-core}, o DONUTS considera uma LLC compartilhada por todos os núcleos e um único EID do sistema. As épocas são, portanto, globais, e o \textit{commit} tem dois requisitos adicionais.
+
+O primeiro é recolher os dados das caches privadas, pois o valor mais recente de um bloco pode estar na L1 ou na L2 de um dos núcleos. No \textit{commit}, o protocolo de coerência leva esses valores à LLC, e as cópias privadas também voltam ao estado limpo.
+
+O segundo é que todos os núcleos mudem de época no mesmo ponto da execução. Suponha que o núcleo 1 já esteja na época 2 e escreva em $A$, enquanto o núcleo 2, atrasado, lê esse valor e, com base nele, escreve em $B$, ainda na época 1. Se o sistema retornasse ao fim da época 1, $B$ refletiria uma escrita em $A$ que foi desfeita. Para evitá-lo, os núcleos fazem uma breve pausa no \textit{commit}, na qual concluem as escritas pendentes, salvam seus contextos (\autoref{subsec:donutscontexto}) e passam juntos à nova época. Essa pausa não inclui a gravação dos dados na NVM, que continua assíncrona.
+% [AUTHOR_INPUT: regras incorporadas em 08/12/2026 com aprovação do autor; não constam dos artigos. Verificar se o simulador contabiliza a pausa do commit.]
+
+\subsection{Operações de entrada e saída} \label{subsec:donutses}
+
+Um dado enviado para fora do sistema, por exemplo pela rede, não pode ser desfeito. As operações de entrada e saída já precisam de instruções de barreira para garantir a consistência entre elas, e o DONUTS aproveita essas instruções para antecipar o \textit{commit} da época em execução~\cite{kruger2023donuts}. A operação só é liberada depois que essa época é persistida. Nesse intervalo, o sistema operacional mantém bloqueado o processo que a solicitou, e os demais podem executar.
+
+
+%=====================================================================
+\section{Recuperação} \label{sec:donutsrecuperacao}
+%=====================================================================
+
+Após uma falha, o DONUTS restaura o estado do fim da última época persistida~\cite{kruger2023donuts}. Para isso, precisa saber qual é essa época, desfazer as gravações das épocas posteriores e restaurar o contexto do processador.
+
+\subsection{Estado recuperável} \label{subsec:donutsestado}
+
+Um ponteiro, mantido na NVM, identifica a última época completamente persistida. Ele é atualizado, de forma atômica, depois que todos os dados de uma época estão gravados nas células. Se a falha ocorre antes disso, a época está incompleta, por mais avançada que esteja sua persistência, e o ponteiro continua indicando a anterior.
+
+\begin{figure}[htbp]
+    \centering
+    \input{figures/donuts/epochs}
+    \caption[Estado recuperável ao longo das épocas]{Estado recuperável ao longo das épocas. A última linha indica o estado ao qual o sistema retorna se ocorrer uma falha.}
+    \label{fig:donutsepocas}
+\end{figure}
+
+A \autoref{fig:donutsepocas} relaciona as fases das épocas ao estado recuperável. No instante $t_1$, a época 2 está em execução, e a época 1, em persistência. Como a época 1 ainda não está completa na NVM, uma falha faz o sistema retornar ao estado anterior a ela. No instante $t_2$, a época 1 já está persistida, e uma falha faz o sistema retornar ao fim dessa época, perdendo-se apenas as atualizações da época 2.
+
+\subsection{Procedimento} \label{subsec:donutsprocedimento}
+
+O ponteiro indica para qual época retornar, e os registros a aplicar são os das épocas \textit{posteriores} a ela, que estão incompletas. A recuperação cabe a um módulo (\textit{recover}), que executa os seguintes passos:
+
+\begin{enumerate}
+    \item \textbf{Identificação.} Lê o ponteiro e obtém a última época persistida.
+    \item \textbf{Seleção.} Seleciona, nas regiões de \textit{log}, os registros com EID posterior ao dessa época.
+    \item \textbf{Verificação.} Descarta os registros cujo código de verificação é inválido, resultantes de uma gravação de \textit{log} interrompida pela falha. Eles não fazem falta, pois um dado só é substituído depois que seu registro está gravado. O CCHL emprega um recurso semelhante, o \textit{torn bit}~\cite{wei2020cchl}.
+    \item \textbf{Restauração da memória.} Grava os valores antigos em seus endereços originais, da época mais recente para a mais antiga.
+    \item \textbf{Restauração do contexto.} Restaura o contexto dos núcleos e retoma a execução.
+\end{enumerate}
+
+A ordem do passo 4 é importante quando um bloco foi modificado em mais de uma época incompleta. Suponha que, no exemplo da \autoref{fig:donutsexemplobase}, a época 3 já tivesse começado e alterado $A$ de $z$ para $w$ antes da falha. Poderia haver, então, dois registros de $A$: $z$, da época 3, e $y$, da época 2. Aplicados da época mais recente para a mais antiga, resultam em $A=y$, o valor correto. Na ordem inversa, resultariam em $A=z$, valor de uma época incompleta.
+
+Se houver uma nova falha durante a recuperação, basta reiniciá-la: os registros não são alterados, e aplicá-los mais de uma vez produz o mesmo resultado.
+
+\subsection{Contexto do processador} \label{subsec:donutscontexto}
+
+Para retomar a execução, é preciso restaurar também o contexto do processador, formado pelo PC e pelo estado dos registradores. O princípio é o mesmo da troca de contexto em um sistema operacional, que salva esses valores quando um processo deixa a execução e os restaura quando o escalonador volta a selecioná-lo.
+
+O contexto de cada núcleo é salvo em um endereço fixo, em uma área reservada da NVM\@. Durante a pausa do \textit{commit}, o próprio hardware o grava por meio da cache, ainda na época que se encerra. Com isso, o contexto torna-se um dado como outro qualquer: é persistido com os demais blocos da época e tem seu valor antigo registrado no \textit{log}. Quando a recuperação restaura a memória, essa área volta a conter o contexto correto, e basta carregá-lo nos registradores. O PiCL adota uma solução semelhante, também com um endereço fixo por núcleo, mas executada por uma rotina do sistema operacional~\cite{nguyen2018picl}.
+
+Os blocos dessa área são mantidos permanentemente na LLC\@. Além de agilizar o salvamento, a medida evita um impasse: se o \textit{commit} ocorresse porque um conjunto está repleto de blocos sujos, não haveria onde alocar um bloco de contexto pertencente a esse conjunto. Para a LRU-R, portanto, eles são tratados como sujos: não são removidos e contam para o limiar. O espaço ocupado é pequeno, pois o contexto de um núcleo x86-64, mesmo com os registradores vetoriais do AVX-512, ocupa menos de 4~KB\@.
+% [AUTHOR_INPUT: local do contexto proposto em 08/12/2026 a pedido do autor; validar com os orientadores. PiCL: rotina do SO, "cacheable stores to a fixed memory address per core" (seção V-A).]
+
+
+%=====================================================================
+\section{Implementação} \label{sec:donutsimplementacao}
+%=====================================================================
+
+O DONUTS foi implementado no Sniper~\cite{carlson2011sniper}, um simulador de arquiteturas \textit{multi-core} x86-64. O desenvolvimento acompanhou as etapas descritas na \autoref{sec:Contribuicoes}, e as modificações concentram-se em dois componentes do simulador.
+
+\paragraph{Cache} Cada bloco de cache recebeu o campo EID, a LLC passou a empregar a política LRU-R, e os eventos de \textit{commit} foram acrescentados ao controlador da LLC~\cite{kruger2021donuts}. Os limiares e os limites do \textit{watchdog} são parâmetros de configuração.
+
+\paragraph{Controlador de memória} Para representar melhor as NVMs, o modelo de memória passou a admitir latências distintas para leitura e escrita, uma vez que tecnologias como a PCM apresentam tempos diferentes para as duas operações~\cite{kruger2023donuts}. Sobre esse modelo foram implementadas duas versões do \textit{checkpoint}:
+
+\begin{itemize}
+    \item \textbf{Síncrona:} todos os blocos sujos são persistidos no caminho crítico, antes do início da próxima época.
+    \item \textbf{Assíncrona:} os blocos da época confirmada são persistidos em segundo plano, como descrito na \autoref{sec:donutspersistencia}. O tamanho do \textit{write buffer} é configurável.
+\end{itemize}
+
+A versão assíncrona é a que corresponde ao DONUTS; a síncrona serve para avaliar, por comparação, o ganho de retirar a persistência do caminho crítico.
+
+O controlador também implementa as estratégias de \textit{logging}. Na LoR, depois de enviar um dado da memória à LLC, ele simula a cópia do banco convencional para o banco de \textit{log}. Essa cópia não tem custo adicional, exceto quando o \textit{row buffer} de \textit{log} transborda ou após um \textit{commit}, casos em que se contabiliza a latência de gravação nas células. O tamanho do \textit{row buffer} e essa latência são configuráveis~\cite{kruger2023donuts}. A LoW foi acrescentada posteriormente ao mesmo controlador, junto com a extensão do mecanismo a sistemas \textit{multi-core}~\cite{kruger2023logging}.
+% [AUTHOR_INPUT: incluir a implementação da política híbrida quando o código estiver completo (o autor informou que o repositório público ainda não está) e a versão do Sniper usada na tese.]
+
+As implementações estão disponíveis publicamente\footnote{\url{https://github.com/kleberkruger/donuts} e \url{https://github.com/donuts-nvm}}.
+
+
+%=====================================================================
+\section{Respostas às questões de pesquisa} \label{sec:donutsrespostas}
+%=====================================================================
+
+Descrito o mecanismo, é possível retomar as questões da \autoref{sec:donutsquestoes}. Esta seção responde \textit{como} o projeto do DONUTS atende a cada exigência; o \autoref{ch:Evaluation} verifica experimentalmente \textit{em que medida} o faz.
+
+\paragraph{Questão 1: transparência e persistência fora do caminho crítico} O DONUTS é transparente ao software (1a) porque todas as suas ações são desencadeadas por eventos que o hardware já observa. As épocas terminam em função da ocupação da cache ou do \textit{watchdog}, e os registros de \textit{log} são criados a partir dos próprios acessos à memória. Nenhuma dessas ações depende de transações, anotações ou recompilação.
+
+A persistência fica fora do caminho crítico (1b) por duas razões. A sobreposição permite que uma nova época execute enquanto a anterior é gravada, e o \textit{logging} é feito em segundo plano pela memória. A aplicação não espera pela gravação dos dados, exceto quando o \textit{write buffer} está cheio ou faltam regiões de \textit{log}. O fechamento do \textit{row buffer} de \textit{log} também pode atrasar acessos à memória. Esses três casos podem ser atenuados pelo dimensionamento das estruturas envolvidas. Há, por fim, a breve pausa do \textit{commit}, que não inclui gravações na NVM\@, e a espera das operações de entrada e saída pela persistência. O efeito é avaliado pelo \textit{overhead} de tempo de execução e pela comparação entre as versões síncrona e assíncrona.
+
+\paragraph{Questão 2: volume de escritas e tráfego} O volume de escritas (2a) é reduzido em duas frentes. Nas escritas de dados, a LRU-R retém os blocos sujos na cache, e o \textit{coalescing} faz com que cada um deles seja gravado uma única vez por época, com seu valor final. Nas escritas de \textit{log}, a LoW elimina os registros de blocos não modificados, e a política híbrida recorre a ela em todas as regiões para as quais a LoR não é mais indicada. O efeito é avaliado pelo número de escritas na NVM, pela redução de registros e pelo consumo de energia.
+
+O tráfego entre processador e memória (2b) é reduzido pelo PIM: como os registros são criados dentro dos chips, os dados de \textit{log} não percorrem o canal de memória em nenhuma das estratégias. O efeito é avaliado pelo uso de largura de banda.
+
+Em síntese, a resposta desta tese às duas questões é integrar os \textit{checkpoints} à hierarquia de memória: a cache determina quando persistir, e a memória se encarrega do \textit{logging}. O próximo capítulo avalia essa proposta.

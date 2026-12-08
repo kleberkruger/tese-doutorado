@@ -1,0 +1,28 @@
+% Exemplo condutor do capítulo: blocos A (x -> y -> z) e B (p -> q) em duas épocas, com falha na persistência da época 2.
+% Estende a notação da Figura 8 do artigo da CCPE. O registro é mostrado no momento em que a LoR o cria.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  cel/.style={draw,thick,minimum width=1.25cm,minimum height=0.55cm,inner sep=0pt},
+  cln/.style={cel,fill=white},drt/.style={cel,fill=orange!35},dat/.style={cel,fill=blue!12},
+  bad/.style={cel,fill=red!25},lgc/.style={cel,fill=green!22},old/.style={cel,fill=black!6,text=black!45},
+  hd/.style={align=center,font=\footnotesize},lab/.style={anchor=east,align=right},
+  num/.style={circle,fill=black!75,text=white,font=\scriptsize\bfseries,inner sep=1.3pt}]
+  \foreach \k/\x/\t in {1/0/{época 1\\em execução},2/3/{época 1\\persistida},3/6/{época 2\\em execução},4/9/{época 2 em\\persistência},5/12.4/{após a\\recuperação}} {
+    \node[num] at (\x,1.75) {\k}; \node[hd] at (\x,1.05) {\t}; }
+  \node[lab] at (-1.45,0) {LLC}; \node[lab] at (-1.45,-1.5) {NVM\\(dados)}; \node[lab] at (-1.45,-3.0) {NVM\\(\textit{log})};
+  % conteúdo: estilo e texto de A e B em cada coluna
+  \foreach \x/\sa/\a/\sb/\b in {0/drt/{$A=y$}/cln/{$B=p$},3/cln/{$A=y$}/cln/{$B=p$},6/drt/{$A=z$}/drt/{$B=q$},9/cln/{$A=z$}/cln/{$B=q$}}
+    { \node[\sa] at (\x-0.65,0) {\a}; \node[\sb] at (\x+0.65,0) {\b}; }
+  \node[text=black!55] at (12.4,0) {vazia};
+  \foreach \x/\sa/\a/\sb/\b in {0/dat/{$A=x$}/dat/{$B=p$},3/dat/{$A=y$}/dat/{$B=p$},6/dat/{$A=y$}/dat/{$B=p$},9/bad/{$A=z$}/dat/{$B=p$},12.4/dat/{$A=y$}/dat/{$B=p$}}
+    { \node[\sa] at (\x-0.65,-1.5) {\a}; \node[\sb] at (\x+0.65,-1.5) {\b}; }
+  \node[lgc] at (-0.65,-3) {$A=x$}; \node[lgc] at (0.65,-3) {$B=p$};
+  \node[old] at (2.35,-3) {$A=x$}; \node[old] at (3.65,-3) {$B=p$};
+  \foreach \x in {6,9,12.4} { \node[lgc] at (\x-0.65,-3) {$A=y$}; \node[lgc] at (\x+0.65,-3) {$B=p$}; }
+  \draw[-{Stealth[length=5pt]},very thick,green!50!black] (11.75,-2.7) -- (11.75,-1.8);
+  \draw[-{Stealth[length=5pt]},very thick,green!50!black] (13.05,-2.7) -- (13.05,-1.8);
+  \draw[very thick,dashed,red!75!black] (10.7,1.75) -- (10.7,-3.4);
+  \node[red!75!black,font=\footnotesize\bfseries] at (10.7,2.0) {falha};
+  \node[drt,minimum width=0.5cm,minimum height=0.35cm] at (0.1,-4.1) {}; \node[anchor=west] at (0.4,-4.1) {bloco sujo};
+  \node[bad,minimum width=0.5cm,minimum height=0.35cm] at (2.9,-4.1) {}; \node[anchor=west] at (3.2,-4.1) {dado de época incompleta};
+  \node[old,minimum width=0.5cm,minimum height=0.35cm] at (7.9,-4.1) {}; \node[anchor=west] at (8.2,-4.1) {registro não mais necessário};
+\end{tikzpicture}

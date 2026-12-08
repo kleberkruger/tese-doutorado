@@ -1,0 +1,45 @@
+% Exemplo da política LRU-R: conjunto de 4 vias, limiar de 100%.
+\begin{tikzpicture}[x=1.12cm,y=0.62cm,font=\small,
+  cel/.style={draw=black!60,minimum width=1.12cm,minimum height=0.62cm,inner sep=0pt,anchor=center,fill=white},
+  dir/.style={cel,fill=orange!40},
+  rot/.style={anchor=east,font=\footnotesize}]
+  \node[rot] at (0.35,1.45) {Acesso};
+  \node[rot] at (0.35,0.8) {Passo};
+  \foreach \v in {0,...,3} \node[rot] at (0.35,-\v) {Via \v};
+  \node[rot] at (0.35,-4.0) {Removido};
+  \node[rot] at (0.35,-4.75) {Sujos};
+  % coluna/acesso/passo/removido/sujos
+  \foreach \c/\a/\p/\r/\s in {1/{A (w)}/1/--/25,2/{B (r)}/2/--/25,3/{C (r)}/3/--/25,4/{D (r)}/4/--/25,
+      5/{E (w)}/5/B/50,6/{F (w)}/6/C/75,7/{D (w)}/7/--/100,9/{G (r)}/8b/A/0} {
+    \node[font=\small\bfseries] at (\c,1.45) {\a};
+    \node[font=\scriptsize,text=black!60] at (\c,0.8) {\p};
+    \node[text=red!70!black] at (\c,-4.0) {\r};
+    \node[font=\footnotesize] at (\c,-4.75) {\s\%};
+  }
+  \node[font=\scriptsize\bfseries,text=blue!70!black] at (7.98,1.45) {\textit{commit}};
+  \node[font=\scriptsize,text=black!60] at (8,0.8) {8a};
+  \node[text=red!70!black] at (8,-4.0) {--};
+  \node[font=\footnotesize] at (8,-4.75) {0\%};
+  % via 0
+  \foreach \c in {1,...,7} \node[dir] at (\c,0) {A};
+  \node[cel] at (8,0) {A}; \node[cel,font=\small\bfseries] at (9,0) {G};
+  % via 1
+  \node[cel] at (1,-1) {};
+  \foreach \c in {2,3,4} \node[cel] at (\c,-1) {B};
+  \foreach \c in {5,6,7} \node[dir] at (\c,-1) {E};
+  \foreach \c in {8,9} \node[cel] at (\c,-1) {E};
+  % via 2
+  \foreach \c in {1,2} \node[cel] at (\c,-2) {};
+  \foreach \c in {3,4,5} \node[cel] at (\c,-2) {C};
+  \foreach \c in {6,7} \node[dir] at (\c,-2) {F};
+  \foreach \c in {8,9} \node[cel] at (\c,-2) {F};
+  % via 3
+  \foreach \c in {1,2,3} \node[cel] at (\c,-3) {};
+  \foreach \c in {4,5,6} \node[cel] at (\c,-3) {D};
+  \node[dir] at (7,-3) {D};
+  \foreach \c in {8,9} \node[cel] at (\c,-3) {D};
+  % fronteira entre as épocas
+  \draw[blue!70!black,very thick,dashed] (8.5,1.8) -- (8.5,-5.2);
+  \node[font=\footnotesize,text=blue!70!black] at (4.5,-5.6) {época $N$};
+  \node[font=\footnotesize,text=blue!70!black] at (9.15,-5.6) {época $N{+}1$};
+\end{tikzpicture}

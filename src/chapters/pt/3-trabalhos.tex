@@ -178,7 +178,7 @@ A \autoref{tab:comparacaogeral} resume as características dos principais trabal
 \paragraph{\textit{Logging} dentro dos chips de memória} A ideia de executar operações de recuperação no subsistema de memória tem precedentes e trabalhos contemporâneos (\autoref{sec:rwmemoria}), situados em outros pontos da hierarquia e, em geral, com interfaces explícitas. Até onde sabemos, o DONUTS é o primeiro mecanismo de \textit{checkpointing} para memória principal não volátil, transparente ao software, a realizar as operações de \textit{undo logging} dentro dos próprios chips de memória, por meio de PIM: bancos de \textit{log} são acrescentados a cada chip e acionados por comandos DDR estendidos, de modo que os dados de \textit{log} não trafegam pelo barramento processador--memória. As estratégias \textit{Logging-on-Read} e \textit{Logging-on-Write}, que definem em que momento essa cópia é realizada, também não têm equivalente nos trabalhos analisados.
 
 Essas escolhas têm custos que esta tese assume. O DONUTS exige modificações nos chips de NVM e na interface de comandos entre o controlador e a memória, como observado pelos autores do JASS, e não há, até o momento, NVM comercial com capacidade de PIM. Além disso, a avaliação do DONUTS, assim como a da maioria dos trabalhos discutidos, é realizada por simulação. O \autoref{ch:DONUTS} detalha o mecanismo, e o \autoref{ch:Evaluation} quantifica seus custos e benefícios em relação ao PiCL e ao NVOverlay.
-% [AUTHOR_INPUT: decidir se a tese declara aqui ou no Capítulo 4 as premissas hoje implícitas nos artigos: domínio de persistência (write buffer de 32 entradas do controlador e row buffers dos bancos de log durante a persistência; atomicidade log->escrita no LoW), salvamento do contexto dos núcleos no commit, hipótese sobre condições de corrida em multi-core, e separação entre escritas no barramento e escritas nas células (inclusive nos bancos de log).]
+% [AUTHOR_INPUT: decidir se a tese declara aqui ou no Capítulo 4 as premissas hoje implícitas nos artigos: salvamento do contexto dos núcleos no commit, hipótese sobre condições de corrida em multi-core, e separação entre escritas no barramento e escritas nas células (inclusive nos bancos de log).]
 
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 % ---------------------------------------------------------------------
@@ -228,11 +228,11 @@ JASS~\cite{singh2023jass} & T & \textit{checkpoint} incremental & temporizador, 
 PPA~\cite{zeng2023ppa} & T & reexecução de escritas, sem \textit{log} & esgotamento de registradores físicos & núcleo & sim & uma linha por escrita (34\% combinadas) & capacitor & simulação, 8 núcleos \\
 ANCHOR~\cite{zhou2026anchor} & T & cópia de todas as escritas em SSD CXL & n.i. & L1, \textit{buffer} STT-RAM e SSD CXL & n.i. & todas as escritas para o SSD & n.i. & simulação, 42 cargas \\
 \midrule
-\textbf{DONUTS} & \textbf{T} & \textbf{\textit{undo} via PIM (LoR e LoW)} & \textbf{ocupação de linhas sujas (LRU-R) ou \textit{timeout}} & \textbf{LLC, controlador de memória e bancos de \textit{log} nos chips} & \textbf{sim} & \textbf{comandos DDR estendidos; sem dados de \textit{log} no barramento} & \textbf{não declarada} & \textbf{simulação, 1--16 núcleos} \\
+\textbf{DONUTS} & \textbf{T} & \textbf{\textit{undo} via PIM (LoR e LoW)} & \textbf{ocupação de linhas sujas (LRU-R) ou \textit{timeout}} & \textbf{LLC, controlador de memória e bancos de \textit{log} nos chips} & \textbf{sim} & \textbf{comandos DDR estendidos; sem dados de \textit{log} no barramento} & \textbf{nenhuma} & \textbf{simulação, 1--16 núcleos} \\
 \end{longtable}
 }
 \end{landscape}
-% [AUTHOR_INPUT: coluna "Energia de reserva" do DONUTS marcada como "não declarada" porque os artigos não discutem o assunto. Preencher conforme a premissa adotada no Capítulo 4.]
+% Energia de reserva do DONUTS: "nenhuma", confirmado pelo autor em 08/12/2026.
 
 % ---------------------------------------------------------------------
 % Tabela focada nos concorrentes diretos

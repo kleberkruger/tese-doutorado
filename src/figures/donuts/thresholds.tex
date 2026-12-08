@@ -1,0 +1,23 @@
+% Limiares de encerramento de época. Cada linha é um conjunto associativo de 4 vias.
+\begin{tikzpicture}[x=0.75cm,y=0.65cm,font=\small,
+  cel/.style={draw=black!60,minimum width=0.75cm,minimum height=0.65cm,inner sep=0pt},
+  W/.style={cel,fill=orange!40},R/.style={cel,fill=white}]
+  % (a)
+  \foreach \l/\row/\pct in {0/{W,R,R,R}/25,1/{R,R,R,R}/0,2/{W,W,W,R}/75,3/{R,W,R,R}/25} {
+    \foreach \t [count=\c] in \row { \node[\t] at (\c,-\l) {\t}; }
+    \node[anchor=east,font=\footnotesize] at (0.4,-\l) {Conjunto \l};
+    \node[anchor=west,font=\footnotesize] at (4.55,-\l) {\pct\%};
+  }
+  \draw[red!70!black,very thick] (0.5,-2.5) rectangle (4.5,-1.5);
+  \node[font=\footnotesize] at (2.5,-4.4) {(a) Limiar do conjunto: 75\%};
+  % (b)
+  \begin{scope}[xshift=7.6cm]
+  \foreach \l/\row/\pct in {0/{W,R,W,R}/50,1/{R,W,R,W}/50,2/{W,R,R,W}/50,3/{R,W,W,R}/50} {
+    \foreach \t [count=\c] in \row { \node[\t] at (\c,-\l) {\t}; }
+    \node[anchor=east,font=\footnotesize] at (0.4,-\l) {Conjunto \l};
+    \node[anchor=west,font=\footnotesize] at (4.55,-\l) {\pct\%};
+  }
+  \draw[red!70!black,very thick] (0.5,-3.5) rectangle (4.5,0.5);
+  \node[font=\footnotesize] at (2.5,-4.4) {(b) Limiar da capacidade: 50\%};
+  \end{scope}
+\end{tikzpicture}

@@ -1,0 +1,27 @@
+% Passos do logging nas estratégias LoR e LoW. Redesenhada da Figura 8 do artigo do SBAC-PAD.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  bx/.style={draw,thick,fill=white,align=center},
+  num/.style={circle,draw,thick,fill=white,font=\scriptsize\bfseries,inner sep=1.3pt},
+  rd/.style={-{Stealth[length=5pt]},very thick,blue!70!black},
+  st/.style={-{Stealth[length=5pt]},very thick,red!75!black},
+  cmt/.style={-{Stealth[length=5pt]},very thick,green!50!black}]
+  \foreach \x/\ns/\nc/\nl/\lsty/\t in {0/4/5/3/rd/{(a) \textit{Logging-on-Read}},7.6/3/4/5/cmt/{(b) \textit{Logging-on-Write}}} {
+  \begin{scope}[xshift=\x cm]
+    \node[bx,minimum width=1.9cm,minimum height=0.7cm] at (1.5,5.3) {L2};
+    \node[bx,minimum width=2.8cm,minimum height=1.5cm] at (1.5,3.05) {$A = \mathbf{y}$\\[2pt]LLC};
+    \draw[st] (1.5,4.95) -- (1.5,3.8); \node[num] at (1.15,4.4) {\ns}; \node[anchor=west] at (1.55,4.4) {$A = y$};
+    \node at (5.4,4.05) {\textit{write buffer}};
+    \foreach \k in {0,...,2} \draw[thick] (4.7,3.8-\k*0.5) rectangle ++(1.4,-0.5);
+    \node at (5.4,3.55) {$y$};
+    \draw[cmt] (2.9,3.3) -- (4.7,3.3) node[pos=0.45,below] {\textit{commit}}; \node[num] at (3.7,3.6) {\nc};
+    \draw[thick,fill=black!6] (0,-0.2) rectangle (4.0,1.0); \draw[thick,fill=green!12] (4.0,-0.2) rectangle (6.1,1.0);
+    \draw[thick,fill=black!12] (0,-0.2) rectangle (6.1,-0.6); \node at (3.05,-0.4) {NVM};
+    \node at (1.0,0.05) {dados}; \node at (5.05,0.05) {\textit{log}};
+    \node at (1.2,0.65) {$A = x$}; \node at (5.05,0.65) {$A = x$};
+    \draw[\lsty] (1.75,0.65) -- (4.5,0.65); \node[num] at (3.35,0.3) {\nl};
+    \draw[rd] (0.95,2.3) -- (0.95,1.0); \draw[rd] (1.4,1.0) -- (1.4,2.3);
+    \node[num] at (0.6,1.8) {1}; \node[num] at (1.75,1.9) {2};
+    \draw[cmt] (5.4,2.3) -- (5.4,1.6) -- (2.4,1.6) -- (2.4,1.0); \node[num] at (3.4,1.6) {6}; \node[anchor=south] at (4.5,1.6) {$A = y$};
+    \node at (3.05,-1.1) {\t};
+  \end{scope}}
+\end{tikzpicture}
