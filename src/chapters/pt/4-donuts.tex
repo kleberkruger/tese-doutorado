@@ -197,7 +197,7 @@ Essa operação difere de um \textit{flush} convencional em um aspecto important
 \section{Persistência assíncrona} \label{sec:DonutsPersistencia}
 %=====================================================================
 
-O \textit{commit} apenas separa as épocas; resta gravar seus dados na NVM\@. Se a aplicação tivesse de esperar por essas gravações, a persistência estaria no caminho crítico da execução, justamente o que a primeira questão de pesquisa procura evitar.
+O \textit{commit} apenas separa as épocas; resta gravar seus dados na NVM\@. Se a aplicação tivesse de esperar por essas gravações, a persistência estaria no caminho crítico da execução, contrariando a exigência (1b).
 
 \subsection{Sobreposição de épocas} \label{subsec:DonutsSobreposicao}
 
@@ -378,7 +378,7 @@ A \autoref{fig:DonutsLoRLoW} compara as estratégias em uma mesma época, na qua
 
 Nenhuma das estratégias é a melhor em todos os casos. Na avaliação publicada~\cite{kruger2023logging}, a LoW reduziu os registros em mais de 97\% no \texttt{mcf}, em que predominam as leituras, mas em apenas 3,58\% no \texttt{cam4}, em que a LoR teve desempenho melhor. Na \texttt{cholesky}, em que 53\% dos acessos à memória são escritas, a LoW chegou a gerar 11\% mais registros que a LoR\@.
 
-A política híbrida procura reunir as vantagens das duas, escolhendo a mais adequada a cada época conforme a quantidade de escritas do trecho de programa em execução:
+A política híbrida combina as duas estratégias, escolhendo a mais adequada a cada época conforme a quantidade de escritas do trecho de programa em execução:
 
 \begin{itemize}
     \item \textbf{Muitas escritas: LoR\@.} Como a maior parte dos blocos lidos será modificada, a maior parte dos registros antecipados será necessária. A LoR aproveita a execução da época para adiantar esse trabalho.
@@ -391,7 +391,7 @@ A política híbrida não altera o momento do \textit{checkpoint}, que continua 
 
 A estratégia precisa ser escolhida no início da época, uma vez que, na LoR, os registros são criados desde as primeiras leituras. A quantidade de escritas, porém, só é conhecida no fim. O DONUTS precisa, então, prevê-la, e o faz com base no histórico: se um trecho de código realizou muitas escritas na última vez em que foi executado, é provável que volte a fazê-lo.
 
-Esse histórico é mantido pelo \textit{Epoch Predictor}, uma pequena cache associativa por conjunto, situada no controlador de memória. Cada entrada identifica uma região do programa, isto é, um trecho contíguo de código cujas instruções têm em comum os bits mais significativos do contador de programa (PC). A LoW é a estratégia padrão, e a cache do preditor guarda somente as regiões em que a LoR é mais indicada. A presença de uma região na cache já é, portanto, a resposta: se está presente, usa-se LoR; se está ausente, usa-se LoW\@.
+O \textit{Epoch Predictor}, uma pequena cache associativa por conjunto situada no controlador de memória, mantém esse histórico. Cada entrada identifica uma região do programa, isto é, um trecho contíguo de código cujas instruções têm em comum os bits mais significativos do contador de programa (PC). A LoW é a estratégia padrão, e a cache do preditor guarda somente as regiões em que a LoR é mais indicada. A presença de uma região na cache já é, portanto, a resposta: se está presente, usa-se LoR; se está ausente, usa-se LoW\@.
 
 O preditor atua no início e no fim de cada época, em quatro passos, mostrados na \autoref{fig:DonutsPreditor}:
 
@@ -439,9 +439,9 @@ A \autoref{tab:DonutsExemplo} acompanha um programa hipotético que alterna entr
     \end{tabular}
 \end{table}
 
-Na época 1, $r_1$ ainda não é conhecida, e o preditor usa a estratégia padrão. Ao fim da época, constata-se que a região realizou muitas escritas e que a LoR teria sido mais adequada, de modo que $r_1$ é inserida na cache. Quando volta a executar, na época 3, a região já usa LoR\@. A região $r_2$, por sua vez, escreve pouco e nunca precisa ser inserida.
+Na época 1, $r_1$ ainda não é conhecida, e o preditor usa a estratégia padrão. Ao fim da época, o DONUTS constata que a região realizou muitas escritas e que a LoR teria sido mais adequada, e insere $r_1$ na cache. Quando volta a executar, na época 3, a região já usa LoR\@. A região $r_2$, por sua vez, escreve pouco e nunca precisa ser inserida.
 
-Na época 5, o comportamento de $r_1$ muda, e ela passa a realizar poucas escritas. A previsão erra, o erro é detectado ao fim da época, e $r_1$ é removida da cache. Na época 6, a região volta a usar LoW\@. O preditor, portanto, não apenas aprende o comportamento das regiões, como também se adapta quando ele muda.
+Na época 5, o comportamento de $r_1$ muda, e ela passa a realizar poucas escritas. A previsão erra; o DONUTS detecta o erro ao fim da época e remove $r_1$ da cache. Na época 6, a região volta a usar LoW\@. O preditor, portanto, não apenas aprende o comportamento das regiões, como também se adapta quando ele muda.
 
 Os erros de previsão afetam apenas o desempenho: usar LoR quando o adequado seria LoW cria registros desnecessários; usar LoW quando o adequado seria LoR concentra os registros na persistência. A capacidade de recuperação não é afetada, pois as duas estratégias registram os valores antigos. Para isso, a estratégia escolhida acompanha a época até o fim de sua persistência. Se a época 1 usa LoW e a época 2 usa LoR, as gravações da época 1 continuam a gerar registros, mesmo que a época 2 já esteja em execução.
 
@@ -588,7 +588,7 @@ O DONUTS foi implementado no Sniper~\cite{carlson2011sniper}, um simulador de ar
 
 A versão assíncrona é a que corresponde ao DONUTS; a síncrona serve para avaliar, por comparação, o ganho de retirar a persistência do caminho crítico.
 
-O controlador também implementa as estratégias de \textit{logging}. Na LoR, depois de enviar um dado da memória à LLC, ele simula a cópia do banco convencional para o banco de \textit{log}. Essa cópia não tem custo adicional, exceto quando o \textit{row buffer} de \textit{log} transborda ou após um \textit{commit}, casos em que se contabiliza a latência de gravação nas células. O tamanho do \textit{row buffer} e essa latência são configuráveis~\cite{kruger2023donuts}. A LoW foi acrescentada posteriormente ao mesmo controlador, junto com a extensão do mecanismo a sistemas \textit{multi-core}~\cite{kruger2023logging}.
+O controlador também implementa as estratégias de \textit{logging}. Na LoR, depois de enviar um dado da memória à LLC, ele simula a cópia do banco convencional para o banco de \textit{log}. Essa cópia não tem custo adicional, exceto quando o \textit{row buffer} de \textit{log} transborda ou após um \textit{commit}, casos em que o simulador contabiliza a latência de gravação nas células. O tamanho do \textit{row buffer} e essa latência são configuráveis~\cite{kruger2023donuts}. A LoW foi acrescentada posteriormente ao mesmo controlador, junto com a extensão do mecanismo a sistemas \textit{multi-core}~\cite{kruger2023logging}.
 % [AUTHOR_INPUT: incluir a implementação da política híbrida quando o código estiver completo (o autor informou que o repositório público ainda não está) e a versão do Sniper usada na tese.]
 
 As implementações estão disponíveis publicamente\footnote{\url{https://github.com/kleberkruger/donuts} e \url{https://github.com/donuts-nvm}}.
@@ -602,10 +602,10 @@ Descrito o mecanismo, é possível retomar as questões da \autoref{sec:DonutsQu
 
 \paragraph{Questão 1: transparência e persistência fora do caminho crítico} O DONUTS é transparente ao software (1a) porque todas as suas ações são desencadeadas por eventos que o hardware já observa. As épocas terminam em função da ocupação da cache ou do \textit{watchdog}, e os registros de \textit{log} são criados a partir dos próprios acessos à memória. Nenhuma dessas ações depende de transações, anotações ou recompilação.
 
-A persistência fica fora do caminho crítico (1b) por duas razões. A sobreposição permite que uma nova época execute enquanto a anterior é gravada, e o \textit{logging} é feito em segundo plano pela memória. A aplicação não espera pela gravação dos dados, exceto quando o \textit{write buffer} está cheio ou faltam regiões de \textit{log}. O fechamento do \textit{row buffer} de \textit{log} também pode atrasar acessos à memória. Esses três casos podem ser atenuados pelo dimensionamento das estruturas envolvidas. Há, por fim, a breve pausa do \textit{commit}, que não inclui gravações na NVM\@, e a espera das operações de entrada e saída pela persistência. O efeito é avaliado pelo \textit{overhead} de tempo de execução e pela comparação entre as versões síncrona e assíncrona.
+A persistência fica fora do caminho crítico (1b) por duas razões. A sobreposição permite que uma nova época execute enquanto a anterior é gravada, e o \textit{logging} é feito em segundo plano pela memória. A aplicação não espera pela gravação dos dados, exceto quando o \textit{write buffer} está cheio ou faltam regiões de \textit{log}. O fechamento do \textit{row buffer} de \textit{log} também pode atrasar acessos à memória. Esses três casos podem ser atenuados pelo dimensionamento das estruturas envolvidas. Há, por fim, a breve pausa do \textit{commit}, que não inclui gravações na NVM\@, e a espera das operações de entrada e saída pela persistência. O \autoref{ch:Evaluation} avalia esse efeito pelo \textit{overhead} de tempo de execução e pela comparação entre as versões síncrona e assíncrona.
 
-\paragraph{Questão 2: volume de escritas e tráfego} O volume de escritas (2a) é reduzido em duas frentes. Nas escritas de dados, a LRU-R retém os blocos sujos na cache, e o \textit{coalescing} faz com que cada um deles seja gravado uma única vez por época, com seu valor final. Nas escritas de \textit{log}, a LoW elimina os registros de blocos não modificados, e a política híbrida recorre a ela em todas as regiões para as quais a LoR não é mais indicada. O efeito é avaliado pelo número de escritas na NVM, pela redução de registros e pelo consumo de energia.
+\paragraph{Questão 2: volume de escritas e tráfego} O DONUTS reduz o volume de escritas (2a) em duas frentes. Nas escritas de dados, a LRU-R retém os blocos sujos na cache, e o \textit{coalescing} faz com que cada um deles seja gravado uma única vez por época, com seu valor final. Nas escritas de \textit{log}, a LoW elimina os registros de blocos não modificados, e a política híbrida recorre a ela em todas as regiões para as quais a LoR não é mais indicada. A avaliação mede esse efeito pelo número de escritas na NVM, pela redução de registros e pelo consumo de energia.
 
-O tráfego entre processador e memória (2b) é reduzido pelo PIM: como os registros são criados dentro dos chips, os dados de \textit{log} não percorrem o canal de memória em nenhuma das estratégias. O efeito é avaliado pelo uso de largura de banda.
+O PIM reduz o tráfego entre processador e memória (2b): como os registros são criados dentro dos chips, os dados de \textit{log} não percorrem o canal de memória em nenhuma das estratégias. A avaliação mede esse efeito pelo uso de largura de banda.
 
 Em síntese, a resposta desta tese às duas questões é integrar os \textit{checkpoints} à hierarquia de memória: a cache determina quando persistir, e a memória se encarrega do \textit{logging}. O próximo capítulo avalia essa proposta.
