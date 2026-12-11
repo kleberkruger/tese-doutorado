@@ -20,7 +20,7 @@ This persistence, however, introduces a challenge that does not exist in systems
 
 %% Include a figure illustrating an inconsistent update???
 
-Ensuring crash consistency has been a challenge for NVM-based systems. Modifications to persistent data must be performed atomically; that is, either all writes of an update complete successfully or none of them takes effect. Early work proposed software libraries based on transactional semantics, but these imposed significant restrictions on usability and performance. Subsequent work introduced hardware mechanisms to reduce this cost. Despite these advances, the proposed solutions typically suffer from three limitations. First, many are not software-transparent: they require applications to be written according to specific programming models, usually based on transactional memory, which restricts the use of NVM to those applications (\autoref{fig:softwarebasedtransparent}). Second, several perform persistence operations on the critical path of execution, increasing the latency perceived by applications. Third, in addition to the application's regular writes, consistency mechanisms must also write recovery data to NVM. This substantially increases the number of writes, intensifies memory bandwidth usage, and degrades the performance of memory-intensive applications (\autoref{fig:proposeothersvsdonuts}).
+Ensuring crash consistency has been a challenge for NVM-based systems. Modifications to persistent data must be performed atomically; that is, either all writes of an update complete successfully or none of them takes effect. Early work proposed software libraries based on transactional semantics, but these imposed significant restrictions on usability and performance. Subsequent work introduced hardware mechanisms to reduce this cost. Despite these advances, the proposed solutions typically suffer from three limitations. First, many are not software-transparent: they require applications to be written according to specific programming models, usually based on transactional memory, which restricts the use of NVM to those applications (\autoref{fig:SoftwareBasedTransparent}). Second, several perform persistence operations on the critical path of execution, increasing the latency perceived by applications. Third, in addition to the application's regular writes, consistency mechanisms must also write recovery data to NVM. This substantially increases the number of writes, intensifies memory bandwidth usage, and degrades the performance of memory-intensive applications (\autoref{fig:ProposeOthersVsDonuts}).
 
 \begin{figure}[ht]
     \centering
@@ -38,7 +38,7 @@ Ensuring crash consistency has been a challenge for NVM-based systems. Modificat
         \subcaption{Software-transparent}
     \end{minipage}
     \caption[Software-based and software-transparent implementations]{Examples of software-based and software-transparent implementations. The second does not require changes to the application's source code. Adapted from~\cite{wei2019nico}.}
-    \label{fig:softwarebasedtransparent}
+    \label{fig:SoftwareBasedTransparent}
 \end{figure}
 
 \begin{figure}[ht]
@@ -47,16 +47,16 @@ Ensuring crash consistency has been a challenge for NVM-based systems. Modificat
         \centering
         \includegraphics[height=7cm]{figures/introduction/others_propose}
         \caption{Other mechanisms}
-        \label{Fig:ProposeOthers}
+        \label{fig:ProposeOthers}
     \end{subfigure}
     \begin{subfigure}{0.35\textwidth}
         \centering
         \includegraphics[height=7cm]{figures/introduction/donuts_propose}
         \caption{DONUTS}
-        \label{Fig:ProposeDonuts}
+        \label{fig:ProposeDonuts}
     \end{subfigure}
     \caption[Previous crash consistency mechanisms and DONUTS]{Previous crash consistency mechanisms and the DONUTS method using PIM.}
-    \label{fig:proposeothersvsdonuts}
+    \label{fig:ProposeOthersVsDonuts}
 \end{figure}
 
 In this context, at least two questions arise:
@@ -78,7 +78,7 @@ The main contribution of this thesis is DONUTS (DON't paUse The perSistence), a 
         \item Kleber Kruger, Rodolfo Azevedo, and Ricardo Pannain. DONUTS: Um Eficiente Método de \textit{Checkpointing} em Memórias Não Voláteis. In \textit{Anais do XXII Simpósio em Sistemas Computacionais de Alto Desempenho (SSCAD)}, pages 120--131, 2021.
     \end{itemize}
 
-    \item \textbf{Logging via PIM.} In the second stage, we offloaded logging operations from the processor to memory through PIM. In this version, recovery records are generated when data is read, a strategy we later named Logging-on-Read (LoR). As a result, log records no longer travel between the processor and memory, which reduces bandwidth demand on the bus. To the best of our knowledge, DONUTS is the first software-transparent checkpointing mechanism for non-volatile main memory to perform undo logging operations within the memory chips themselves: log banks are added to each chip and triggered by extended DDR commands, so that log data does not traverse the processor--memory bus. Prior and contemporaneous work had already moved recovery operations into the memory subsystem, but at other points in the hierarchy, such as module controllers, CXL devices, and switches, and generally through explicit interfaces (\autoref{sec:rwmemoria}). Compared with PiCL, the best-performing mechanism at the time, DONUTS reduced NVM writes by 50.6\% and incurred an execution time overhead of 1.8\%, versus 5.65\% for PiCL. This stage was published in:
+    \item \textbf{Logging via PIM.} In the second stage, we offloaded logging operations from the processor to memory through PIM. In this version, recovery records are generated when data is read, a strategy we later named Logging-on-Read (LoR). As a result, log records no longer travel between the processor and memory, which reduces bandwidth demand on the bus. To the best of our knowledge, DONUTS is the first software-transparent checkpointing mechanism for non-volatile main memory to perform undo logging operations within the memory chips themselves: log banks are added to each chip and triggered by extended DDR commands, so that log data does not traverse the processor--memory bus. Prior and contemporaneous work had already moved recovery operations into the memory subsystem, but at other points in the hierarchy, such as module controllers, CXL devices, and switches, and generally through explicit interfaces (\autoref{sec:RWMemoria}). Compared with PiCL, the best-performing mechanism at the time, DONUTS reduced NVM writes by 50.6\% and incurred an execution time overhead of 1.8\%, versus 5.65\% for PiCL. This stage was published in:
     \begin{itemize}
         \item Kleber Kruger, Ricardo Pannain, and Rodolfo Azevedo. DONUTS: An Efficient Method for Checkpointing in Non-Volatile Memories. \textit{Concurrency and Computation: Practice and Experience}, 35(18):e7574, 2023.
     \end{itemize}
@@ -106,7 +106,7 @@ In addition to this introduction, this thesis comprises five further chapters.
 
     \item \autoref{ch:TrabalhosRelacionados} analyzes the crash consistency mechanisms proposed in the literature, with emphasis on software-transparent mechanisms and on those that perform recovery operations in the memory subsystem, and positions DONUTS relative to them.
 
-    \item \autoref{ch:DONUTS} describes the DONUTS architecture and its implementation: the integration of checkpointing into the cache replacement policy, the formation of dynamic epochs, the use of PIM, the LoR and LoW strategies, and the adaptive hybrid policy.
+    \item \autoref{ch:Donuts} describes the DONUTS architecture and its implementation: the integration of checkpointing into the cache replacement policy, the formation of dynamic epochs, the use of PIM, the LoR and LoW strategies, and the adaptive hybrid policy.
 
     \item \autoref{ch:Evaluation} presents the evaluation methodology and parameters and discusses the results obtained, comparing DONUTS with other crash consistency mechanisms.
 
