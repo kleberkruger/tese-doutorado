@@ -1,0 +1,71 @@
+\section{Memórias não voláteis} \label{sec:NVM}
+%=====================================================================
+
+As memórias não voláteis (NVMs), também referenciadas na literatura como memória persistente (PM), \textit{Storage Class Memory} (SCM) ou \textit{Non-Volatile Main Memory} (NVMM), preservam seu conteúdo na ausência de energia e são endereçáveis por byte. Essa combinação permite que as aplicações acessem dados persistentes diretamente por instruções de \textit{load} e \textit{store}, sem passar pela pilha de entrada e saída do sistema operacional.
+
+As principais tecnologias de NVM candidatas à memória principal são a memória de mudança de fase (PCM)~\cite{wong2010pcm, lee2009pcm}, a memória resistiva baseada em óxidos metálicos (ReRAM)~\cite{wong2012rram}, a memória ferroelétrica (FeRAM)~\cite{ramaswamy2023nvdram} e as memórias magnéticas STT-MRAM (\textit{Spin-Transfer Torque Magnetic RAM})~\cite{apalkov2013sttmram} e SOT-MRAM (\textit{Spin-Orbit Torque Magnetic RAM})~\cite{huang2025sotmram}. Apesar dos princípios físicos distintos, essas tecnologias compartilham em diferentes graus três características que as diferenciam da DRAM~\cite{boukhobza2018emerging, liu2021nvmm}:
+
+\begin{itemize}
+    \item \textbf{Latência assimétrica:} em geral, as escritas são mais lentas e consomem mais energia que as leituras, de modo que cada escrita adicional na NVM tem custo maior que uma leitura.
+    \item \textbf{Resistência limitada a escritas (\textit{endurance}):} cada célula suporta um número finito de escritas antes de se desgastar, o que torna a vida útil do dispositivo inversamente proporcional ao volume de escritas que ele recebe. Técnicas de nivelamento de desgaste (\textit{wear leveling}) distribuem as escritas entre as células~\cite{qureshi2009startgap}, mas não reduzem o seu total.
+    \item \textbf{Densidade e ausência de \textit{refresh}:} as células não precisam ser periodicamente recarregadas~\cite{kultursay2013sttram, boukhobza2018emerging}, e algumas tecnologias oferecem maior densidade que a DRAM, o que favorece memórias principais de grande capacidade~\cite{lee2009pcm, qureshi2009scalable}.
+\end{itemize}
+
+A \autoref{tab:TecnologiasMemoria} quantifica essas características e as compara com as da DRAM e dos dispositivos de armazenamento~\cite{mishra2024pmindexes}. Nesses valores, a STT-RAM e a ReRAM leem com latência inferior à da DRAM, e todas as NVMs ficam ao menos duas ordens de grandeza à frente dos dispositivos de armazenamento. Na maioria das NVMs, porém, as escritas são mais lentas que as leituras: na PCM, por exemplo, uma escrita leva dez vezes o tempo de uma leitura. Além disso, as células costumam ter menor resistência a escritas: as da PCM, da ReRAM e do Optane suportam entre $10^{8}$ e $10^{11}$ ciclos, contra mais de $10^{15}$ na DRAM. Em consequência, o volume de escritas na NVM afeta, ao mesmo tempo, o desempenho, o consumo de energia e a vida útil do sistema. Por esse motivo, as escritas adicionais introduzidas pelos mecanismos de consistência, discutidas na \autoref{sec:Tecnicas}, são uma importante métrica de avaliação.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Propriedades das tecnologias de memória]{Propriedades das tecnologias de memória. Adaptada de Mishra et al.~\cite[Tab.~1]{mishra2024pmindexes}.}
+    \label{tab:TecnologiasMemoria}
+    {\small
+    \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}lccccc@{}}
+            \toprule
+            \textbf{Tecnologia} & \textbf{Granularidade} & \textbf{Latência de} & \textbf{Latência de} & \textbf{Resistência} & \textbf{Persistente} \\
+            & \textbf{de acesso}     & \textbf{leitura}     & \textbf{escrita}     & \textbf{a escritas}  & \\
+            \midrule
+            DRAM                & 64~B                   & 50~ns                & 50~ns                & $>10^{15}$           & Não \\
+            PCM                 & 64~B                   & 50~ns                & 500~ns               & $10^{8}$--$10^{9}$   & Sim \\
+            STT-RAM             & 64~B                   & 10~ns                & 50~ns                & $>10^{15}$           & Sim \\
+            Memristor           & --                     & 10~ns                & 10~ns                & $10^{14}$            & Sim \\
+            ReRAM               & 64~B                   & 10~ns                & 50~ns                & $10^{11}$            & Sim \\
+            Optane DCPMM        & 256~B                  & 90~ns                & 300~ns               & $10^{8}$             & Sim \\
+            SSD                 & 4~KB                   & 25~$\mu$s            & 100--220~$\mu$s      & $10^{4}$--$10^{5}$   & Sim \\
+            HDD                 & 512~B                  & 5~ms                 & 5~ms                 & $>10^{15}$           & Sim \\
+            \bottomrule
+        \end{tabular}
+    }
+\end{table}
+
+Um segundo levantamento, de Hellenbrand et al.~\cite{hellenbrand2024nvm}, complementa esses dados com a perspectiva da indústria. A partir de informações públicas de mais de 30 empresas, como artigos, \textit{datasheets} e comunicados, os autores registram o melhor valor demonstrado em cada métrica pela FeRAM, PCM, ReRAM e STT-MRAM. A \autoref{tab:MelhoresValoresNVM} apresenta os mais relevantes para a memória principal. Como os valores de uma mesma linha podem vir de empresas e dispositivos diferentes, eles não descrevem um único chip, mas o patamar que cada tecnologia já alcançou. As duas tabelas têm, portanto, propósitos distintos, e seus valores não devem ser comparados diretamente.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Melhores valores demonstrados pela indústria para cada tecnologia]{Melhores valores demonstrados pela indústria para cada tecnologia. Adaptada de Hellenbrand et al.~\cite[Tab.~II]{hellenbrand2024nvm}.}
+    \label{tab:MelhoresValoresNVM}
+    {\small
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            \textbf{Tecnologia} & \textbf{Latência de leitura} & \textbf{Latência de escrita}                & \textbf{Resistência a escritas} \\
+            \midrule
+            DRAM                & $\sim$10~ns                  & $\sim$10~ns                                 & $10^{16}$                       \\
+            FeRAM               & 2~ns                         & 2~ns                                        & $10^{15}$                       \\
+            PCM                 & $\leq$30~ns                  & $\leq$20~ns                                 & $>10^{7}$                       \\
+            ReRAM               & $<$5~ns                      & 5/1~ns (\textit{set}/\textit{reset})        & $10^{12}$                       \\
+            STT-MRAM            & 4~ns                         & 1,5~ns                                      & $10^{16}$                       \\
+            \bottomrule
+        \end{tabular}
+    }
+\end{table}
+
+Dois aspectos desse levantamento são relevantes para esta tese. O primeiro é que as melhores latências demonstradas pelas NVMs, inclusive as de escrita, já são da mesma ordem de grandeza que as da DRAM ou inferiores a elas. O que mais distingue as tecnologias é a resistência a escritas. A FeRAM e a STT-MRAM se aproximam da DRAM ou se igualam a ela, enquanto a PCM permanece nove ordens de grandeza abaixo, mesmo na variante de célula sem material de mudança de fase separado do seletor (\textit{selector-only memory}), à qual se referem os valores da tabela~\cite{hong2022som, hellenbrand2024nvm}. A ReRAM alcançou $10^{12}$ ciclos em pesquisa, mas as versões oferecidas pela TSMC e pela UMC, destinadas a substituir a memória \textit{flash} embarcada, suportam $10^{4}$~\cite{hellenbrand2024nvm}.
+
+O segundo aspecto é que a resistência a escritas deve ser analisada em conjunto com a retenção, isto é, o tempo durante o qual a célula preserva os dados sem energia. Duas memórias STT-MRAM da TSMC, ambas em 16~nm, ilustram essa relação: a que retém os dados por 20 anos a 150\,$^\circ$C suporta $10^{6}$ ciclos de escrita~\cite{lee2023sttmram}, enquanto a que suporta $10^{12}$ ciclos, projetada para substituir a SRAM, os retém por 1 minuto a 125\,$^\circ$C~\cite{lin2024sttmram, hellenbrand2024nvm}. Em uma memória principal persistente, a retenção precisa cobrir todo o intervalo entre a falha e a recuperação do sistema, o que restringe o uso de células otimizadas apenas para suportar mais escritas. Reduzir o volume de escritas na NVM contribui, assim, para preservar a vida útil sem exigir que a retenção seja sacrificada.
+
+A NVM endereçável por byte chegou aos servidores com a linha Intel Optane DC Persistent Memory, lançada em 2019, baseada na tecnologia 3D XPoint e conectada ao mesmo barramento DDR dos módulos de DRAM~\cite{peng2019optane}. Suas latências eram maiores que as da DRAM, sua vazão de escrita era limitada~\cite{yang2020optane}, e as plataformas que a suportavam exigiam ao menos um módulo de DRAM~\cite{baldassin2021survey}. Em 2022, a Intel iniciou o encerramento do negócio Optane~\cite{intel2022form10q}, pois a produção não alcançou a escala necessária para torná-lo lucrativo~\cite{hellenbrand2024nvm}. O desenvolvimento das demais tecnologias, entretanto, prosseguiu tanto na indústria quanto na academia.
+
+A STT-MRAM é produzida em massa como memória embarcada desde 2019~\cite{hellenbrand2024nvm}, e chips de STT-MRAM e de memória ferroelétrica já foram demonstrados com dezenas de gigabits de capacidade e interfaces padronizadas de DRAM, como a DDR4 e a LPDDR5~\cite{hatsuda2025mram, ramaswamy2023nvdram}. No caso da memória ferroelétrica, a densidade por área supera a da DRAM planar de geração 1$\beta$ do mesmo fabricante~\cite{ramaswamy2023nvdram}. Hellenbrand et al.~\cite{hellenbrand2024nvm} não identificam uma tecnologia vencedora e preveem a coexistência de várias delas, conforme a aplicação e o custo, com a substituição gradual da \textit{flash} embarcada e, em seguida, da SRAM e da DRAM. Por sua resistência a escritas, a MRAM é apontada como a tecnologia mais bem posicionada para substituir, no futuro, a SRAM e a DRAM~\cite{hellenbrand2024nvm}. O principal desafio para essa substituição é produzir essas memórias em larga escala, com custo por bit competitivo com o da DRAM~\cite{hellenbrand2024nvm, wang2026mram}. Além disso, a latência e a resistência limitada ainda tornam importante reduzir o número de escritas na NVM. Os mecanismos de consistência, porém, introduzem escritas adicionais, e é esse custo que esta tese busca reduzir.
+
+O projeto desta tese considera um sistema em que a NVM substitui integralmente a DRAM como memória principal (\autoref{fig:OrganizacoesHierarquia}b), sem depender de um produto específico. Essa organização torna persistente toda a memória principal e aproveita nela a densidade e a ausência de \textit{refresh} da NVM. A conexão com o processador pode seguir o padrão DDR, já consolidado na indústria e adotado em chips de STT-MRAM~\cite{everspin2020emd4e, hatsuda2025mram}, aproveitando grande parte da infraestrutura existente. Outra alternativa é o CXL (\textit{Compute Express Link}), um padrão aberto que oferece acesso coerente à memória sobre a camada física do PCIe~\cite{dassharma2024cxl}. Por não depender dos comandos específicos da DRAM, ele facilita a adoção de diferentes tecnologias de NVM\@.
+
+

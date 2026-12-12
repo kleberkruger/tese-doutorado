@@ -1,0 +1,43 @@
+% Inserção do nó N entre P e S em uma lista duplamente encadeada: antes, completa e interrompida por uma falha.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  lcell/.style={draw,thick,minimum height=0.6cm,inner sep=0pt},
+  lptr/.style={-{Stealth[length=5pt]},thick},
+  lnew/.style={lptr,very thick,blue!65!black},
+  lbad/.style={lptr,very thick,red!75!black,dashed},
+  lname/.style={font=\scriptsize\ttfamily,anchor=south,inner sep=2pt},
+  lcap/.style={font=\footnotesize\bfseries,anchor=base}]
+  % nó: campos prev, conteúdo e next
+  \newcommand{\lno}[4]{%
+    \node[lcell,fill=white,minimum width=0.45cm] at (#1-0.525,#2) {};
+    \node[lcell,fill=#4,minimum width=0.6cm] at (#1,#2) {$#3$};
+    \node[lcell,fill=white,minimum width=0.45cm] at (#1+0.525,#2) {};}
+  \newcommand{\pt}[2]{\fill[#2] #1 circle (1.6pt);}
+  \newcommand{\liganovo}{%
+    \draw[lnew] (0.525,0.12) -| (1.7,-1.4); \pt{(0.525,0.12)}{blue!65!black}
+    \draw[lptr] (1.475,-1.82) -| (0,-0.3); \pt{(1.475,-1.82)}{black}
+    \draw[lptr] (2.525,-1.58) -| (4,-0.3); \pt{(2.525,-1.58)}{black}}
+  % (a) antes da inserção
+  \begin{scope}
+    \lno{0}{0}{P}{black!8} \lno{4}{0}{S}{black!8}
+    \foreach \x in {0,4} { \node[lname] at (\x-0.55,0.3) {prev}; \node[lname] at (\x+0.55,0.3) {next}; }
+    \draw[lptr] (0.525,0.12) -- (3.25,0.12); \pt{(0.525,0.12)}{black}
+    \draw[lptr] (3.475,-0.12) -- (0.75,-0.12); \pt{(3.475,-0.12)}{black}
+    \node[lcap] at (2,-2.8) {(a) antes da inserção};
+  \end{scope}
+  % (b) inserção completa
+  \begin{scope}[xshift=6.4cm]
+    \lno{0}{0}{P}{black!8} \lno{4}{0}{S}{black!8} \lno{2}{-1.7}{N}{blue!15}
+    \liganovo
+    \draw[lnew] (3.475,-0.12) -| (2.3,-1.4); \pt{(3.475,-0.12)}{blue!65!black}
+    \node[lcap] at (2,-2.8) {(b) inserção completa};
+  \end{scope}
+  % (c) falha após persistir apenas o next de P
+  \begin{scope}[xshift=12.8cm]
+    \lno{0}{0}{P}{black!8} \lno{4}{0}{S}{black!8} \lno{2}{-1.7}{N}{blue!15}
+    \draw[lbad] (3.475,-0.12) -- (0.75,-0.12); \pt{(3.475,-0.12)}{red!75!black}
+    \liganovo
+    \node[lcap] at (2,-2.8) {(c) inserção interrompida};
+  \end{scope}
+  \draw[lnew] (4.7,-3.5) -- (5.4,-3.5); \node[anchor=west] at (5.5,-3.5) {ponteiro atualizado};
+  \draw[lbad] (9.2,-3.5) -- (9.9,-3.5); \node[anchor=west] at (10.0,-3.5) {ponteiro desatualizado};
+\end{tikzpicture}

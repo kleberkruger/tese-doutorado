@@ -91,11 +91,11 @@ A \autoref{fig:DonutsArquitetura} mostra os componentes do DONUTS, distribuídos
     \label{fig:DonutsArquitetura}
 \end{figure}
 
-\paragraph{Cache} A LLC determina o fim das épocas. Ela emprega a política de substituição LRU-R, que preserva os blocos sujos, e seu controlador gera os eventos de \textit{commit}. Além disso, cada bloco de cache recebe um campo EID (\textit{Epoch ID}), que armazena a época em que o bloco foi lido da NVM ou modificado pela última vez e permite rastrear a que época pertence cada dado.
+\paragraph{Cache.} A LLC determina o fim das épocas. Ela emprega a política de substituição LRU-R, que preserva os blocos sujos, e seu controlador gera os eventos de \textit{commit}. Além disso, cada bloco de cache recebe um campo EID (\textit{Epoch ID}), que armazena a época em que o bloco foi lido da NVM ou modificado pela última vez e permite rastrear a que época pertence cada dado.
 
-\paragraph{Controlador de memória} O controlador envia os blocos confirmados à NVM, por meio de um \textit{write buffer} convencional, e aciona o \textit{logging}, por meio de comandos acrescentados ao protocolo DDR\@. Na política híbrida, ele contém também o \textit{Epoch Predictor}, que escolhe a estratégia de \textit{logging} de cada época.
+\paragraph{Controlador de memória.} O controlador envia os blocos confirmados à NVM, por meio de um \textit{write buffer} convencional, e aciona o \textit{logging}, por meio de comandos acrescentados ao protocolo DDR\@. Na política híbrida, ele contém também o \textit{Epoch Predictor}, que escolhe a estratégia de \textit{logging} de cada época.
 
-\paragraph{Memória} Cada chip de NVM recebe um banco adicional, o banco de \textit{log}, para o qual são copiados os valores antigos. A cópia é feita dentro do chip.
+\paragraph{Memória.} Cada chip de NVM recebe um banco adicional, o banco de \textit{log}, para o qual são copiados os valores antigos. A cópia é feita dentro do chip.
 
 \subsection{Terminologia} \label{subsec:DonutsTerminologia}
 
@@ -236,11 +236,22 @@ As gravações em segundo plano podem ser interrompidas por uma falha, deixando 
 
 Entre as técnicas da \autoref{sec:Tecnicas}, o DONUTS adota o \textit{undo logging} porque nele os dados são sempre gravados em seus endereços originais. Com isso, dispensa as tabelas de tradução que o \textit{redo logging} exige para localizar a versão mais recente de cada dado~\cite{kruger2023donuts}. O ponto fraco da técnica é a ordem imposta às operações: o valor antigo precisa ser lido e registrado antes que o novo seja gravado.
 
-Nos esquemas tradicionais, essa sequência é cara porque a memória é passiva: mesmo para copiar um dado entre dois de seus endereços, o controlador precisa enviar comandos para abrir a origem e, depois, para abrir o destino e gravar a cópia. O DONUTS elimina essa intermediação. Para acessar um dado, o controlador já envia à memória os comandos que abrem a linha em que ele está, e o DONUTS usa esse mesmo acesso como gatilho para copiar o dado para o \textit{log}~\cite{kruger2023donuts}. O registro é criado em segundo plano e não ocupa o canal de memória, como visto na \autoref{fig:PIMLogging}.
+Nos esquemas tradicionais, essa sequência é cara porque a memória é passiva e depende do controlador até para copiar um dado entre dois de seus endereços. A \autoref{fig:PIMLogging}a mostra o que ocorre quando um bloco modificado é removido da cache: o controlador lê da NVM o valor antigo (passo 1), grava-o na área de \textit{log} (passo 2) e só então grava o novo valor no endereço original (passo 3). Cada remoção resulta, assim, em três transferências no canal de memória.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/background/pim_logging}}
+    \caption[\textit{Undo logging} pelo controlador de memória e via PIM]{\textit{Undo logging} de um bloco A removido da cache, executado pelo controlador de memória e via PIM. Os números indicam a ordem das operações. Valores antigos em laranja-claro e novos em laranja-escuro.}
+    \label{fig:PIMLogging}
+\end{figure}
+
+O DONUTS elimina essa intermediação por meio de PIM (\autoref{fig:PIMLogging}b). O controlador envia apenas o novo valor (passo 1); a cópia do valor antigo para o \textit{log} (passo 2) e a gravação do novo valor (passo 3) ocorrem dentro do chip~\cite{kruger2023logging}. Para isso, o DONUTS usa como gatilho o próprio acesso à memória, que já abre a linha em que o dado está~\cite{kruger2023donuts}. O volume de escritas na NVM é o mesmo nos dois casos, mas os dados de \textit{log} não ocupam o canal de memória. A figura mostra o registro criado na escrita; ele também pode ser criado na leitura, como discute a \autoref{sec:DonutsEstrategias}.
+
+Na classificação da \autoref{sec:PIM}, o DONUTS opera no terceiro nível, dentro dos chips de memória, e se aproxima do processamento usando a memória, pois copia os dados por meio dos \textit{row buffers}, com pequenas modificações nos chips e sem acrescentar unidades de processamento.
 
 \subsection{Módulo de memória} \label{subsec:DonutsModulo}
 
-A \autoref{fig:DonutsModulo} mostra o módulo de memória do DONUTS\@. A única adição é um banco de \textit{log} em cada chip. Esses bancos ficam fora do espaço de endereçamento das aplicações e são visíveis apenas ao DONUTS\@.
+A \autoref{fig:DonutsModulo} mostra o módulo de memória do DONUTS\@. A principal adição é um banco de \textit{log} em cada chip. Esses bancos ficam fora do espaço de endereçamento das aplicações e são visíveis apenas ao DONUTS\@.
 
 \begin{figure}[htbp]
     \centering
@@ -249,7 +260,7 @@ A \autoref{fig:DonutsModulo} mostra o módulo de memória do DONUTS\@. A única 
     \label{fig:DonutsModulo}
 \end{figure}
 
-A presença de um banco de \textit{log} em todos os chips decorre da forma como o protocolo DDR realiza os acessos. Para atender a uma requisição, o controlador ativa todos os chips do \textit{rank} de destino, que operam em conjunto sobre o mesmo banco, cada um transferindo 8 bits. Um bloco está, portanto, distribuído entre os chips, e cada chip copia para o seu próprio banco de \textit{log} a parte que armazena.
+A presença de um banco de \textit{log} em todos os chips decorre da forma como o protocolo DDR realiza os acessos. Para atender a uma requisição, o controlador ativa todos os chips do \textit{rank} de destino, que operam em conjunto sobre o mesmo banco, cada um transferindo 8 bits por vez. Um bloco está, portanto, distribuído entre os chips, e cada chip copia para o seu próprio banco de \textit{log} a parte que armazena.
 
 \subsection{Comandos} \label{subsec:DonutsComandos}
 
@@ -271,7 +282,7 @@ O controlador aciona o \textit{logging} com quatro comandos, acrescentados aos d
         \midrule
         \textbf{\texttt{LRD}} & \textit{Log and read} & Cria um registro de \textit{log} e inicia uma leitura em uma linha ativa \\
         \textbf{\texttt{LWR}} & \textit{Log and write} & Cria um registro de \textit{log} e inicia uma escrita em uma linha ativa \\
-        \textbf{\texttt{LOG}} & \textit{Create log entry} & Monta os metadados de endereço do registro \\
+        \textbf{\texttt{LOG}} & \textit{Create log entry} & Monta os metadados do registro \\
         \textbf{\texttt{CKP}} & \textit{Checkpoint} & Fecha os \textit{row buffers} dos bancos de \textit{log} e cria um \textit{checkpoint} \\
         \bottomrule
     \end{tabular}
@@ -291,25 +302,23 @@ A \autoref{fig:DonutsComandos} detalha a sequência de comandos de um acesso de 
 \end{figure}
 
 \begin{enumerate}
-    \item \textbf{Ativação.} O comando \texttt{ACT} ativa a linha solicitada. Os amplificadores leem o conteúdo das células e o armazenam no \textit{row buffer}, com latência tRAS\@. Esse passo só é necessário quando o dado não está na linha já ativa.
+    \item \textbf{Ativação.} O comando \texttt{ACT} ativa a linha solicitada. Os amplificadores leem o conteúdo das células e o armazenam no \textit{row buffer}, com latência tRCD\@. Esse passo só é necessário quando o dado não está na linha já ativa.
     \item \textbf{Leitura.} O comando \texttt{LRD} seleciona uma coluna da linha ativa, com latência $\mathrm{tCAS}_{data}$. Ao contrário de um \texttt{RD}, ele envia o dado simultaneamente ao \textit{buffer} de saída e ao de \textit{log}.
     \item \textbf{Formação do endereço.} Os bits de banco e de linha, recebidos com o \texttt{ACT}, e os de coluna, recebidos com o \texttt{LRD}, foram guardados em um registrador temporário. Concatenados, eles formam o endereço físico do dado.
     \item \textbf{Saída.} O dado é enviado ao processador. A partir daqui, a aplicação já foi atendida.
-    \item \textbf{Registro.} Após o comando \texttt{LOG}, o dado é unido aos metadados, formando o registro, que é gravado no banco de \textit{log} em segundo plano.
+    \item \textbf{Registro.} Após o comando \texttt{LOG}, o dado é unido aos metadados, formando o registro, que é copiado em segundo plano para o \textit{row buffer} do banco de \textit{log}.
     \item \textbf{\textit{Checkpoint}.} Os passos anteriores se repetem durante toda a época. No \textit{commit}, o comando \texttt{CKP} faz com que os registros ainda presentes nos \textit{row buffers} de \textit{log} sejam gravados nas células.
 \end{enumerate}
 
 \subsection{Compatibilidade com o padrão DDR} \label{subsec:DonutsDDR}
 
-Executar o \textit{logging} na memória exige modificá-la, o que levanta a questão de quão viável é essa modificação. O DONUTS a restringe ao que é comum às diferentes tecnologias de NVM, apoiando-se no padrão DDR\@.
+Executar o \textit{logging} na memória exige modificá-la, o que levanta a questão de quão viável é essa modificação. Por serem tecnologias emergentes, as NVMs não têm um padrão de interface próprio. Seus fabricantes podem criar microarquitetura, interface e protocolo específicos, o que obrigaria os fabricantes de processadores a desenvolver novos controladores, ou adaptar a NVM ao padrão DDR, já consolidado na indústria. A segunda opção, ainda que não leve ao projeto ideal, facilita a integração aos sistemas existentes, e as informações públicas disponíveis indicam que ela tem sido a preferida~\cite{kruger2023donuts}.
 
-Por serem tecnologias emergentes, as NVMs não têm um padrão de interface próprio. Seus fabricantes podem criar um sistema de memória desde o início, com microarquitetura, interface e protocolo específicos, ou adaptar a NVM ao padrão DDR, já consolidado na indústria. A primeira opção obrigaria os fabricantes de processadores a desenvolver novos controladores para cada tecnologia. A segunda, ainda que não leve ao projeto ideal, facilita a integração aos sistemas existentes, e as informações públicas disponíveis indicam que ela tem sido a preferida~\cite{kruger2023donuts}.
-
-Seguindo esse padrão, uma NVM e uma DRAM diferem essencialmente no tipo de célula. A organização do módulo em \textit{ranks}, bancos, matrizes, linhas, colunas e \textit{buffers} é praticamente a mesma. Como o DONUTS modifica apenas componentes externos aos circuitos das células, ele independe da tecnologia de NVM empregada~\cite{kruger2023donuts}.
+O DONUTS parte desse padrão, no qual uma NVM e uma DRAM diferem essencialmente no tipo de célula: a organização em \textit{ranks}, bancos, matrizes, linhas, colunas e \textit{buffers} é praticamente a mesma. Como modifica apenas componentes externos aos circuitos das células, o DONUTS independe da tecnologia de NVM empregada~\cite{kruger2023donuts}. Ainda assim, os quatro comandos acrescentados ao protocolo exigem suporte da memória e do controlador.
 
 \subsection{Custo do \textit{logging}} \label{subsec:DonutsCusto}
 
-Gravar cada registro individualmente nas células seria caro. Por isso, os \textit{row buffers} dos bancos de \textit{log} são mantidos abertos e acumulam registros sucessivos, que só são gravados nas células em dois casos: quando o \textit{buffer} atinge sua capacidade ou quando chega um \texttt{CKP}\@. Fora deles, o \textit{logging} não acrescenta latência ao acesso. Quando um deles ocorre, o custo é o de uma escrita em uma linha já aberta, $\mathrm{tCAS}_{log}$~\cite{kruger2023donuts, kruger2023logging}.
+Gravar cada registro individualmente nas células seria caro. Por isso, os \textit{row buffers} dos bancos de \textit{log} são mantidos abertos e acumulam registros sucessivos. Eles são gravados nas células quando o \textit{buffer} atinge sua capacidade ou quando chega um \texttt{CKP}\@, ao custo de uma escrita em uma linha já aberta, $\mathrm{tCAS}_{log}$~\cite{kruger2023donuts, kruger2023logging}. Na estratégia LoW, apresentada na próxima seção, a gravação também ocorre antes do fechamento de uma linha de dados com registros pendentes (\autoref{subsec:DonutsOrdem}). Fora desses casos, o \textit{logging} não acrescenta latência ao acesso.
 
 O PIM, contudo, não torna o \textit{logging} gratuito. Os registros deixam de ocupar o canal de memória, mas continuam sendo escritos na NVM e passam a ocupar sua largura de banda \textit{interna}. Reduzir a quantidade de registros continua sendo relevante, e é o que motiva a próxima seção.
 
@@ -482,7 +491,7 @@ O custo em hardware é baixo. Os bits de estado já são mantidos pelo protocolo
 
 O \textit{write buffer} e os \textit{row buffers} são voláteis. Por isso, é preciso controlar a ordem em que seu conteúdo chega às células da NVM\@.
 
-\paragraph{Na LoR} O \textit{write buffer} atende as operações em ordem de chegada, e tanto as solicitações de \textit{logging} da \autoref{subsec:DonutsRemodificados} quanto o comando \texttt{CKP} passam por ele. No exemplo da \autoref{fig:DonutsExemploBase}, as operações sobre $A$ chegam à NVM na seguinte ordem:
+\paragraph{Na LoR.} O \textit{write buffer} atende as operações em ordem de chegada, e tanto as solicitações de \textit{logging} da \autoref{subsec:DonutsRemodificados} quanto o comando \texttt{CKP} passam por ele. No exemplo da \autoref{fig:DonutsExemploBase}, as operações sobre $A$ chegam à NVM na seguinte ordem:
 
 \begin{enumerate}
     \item a escrita de $y$, enviada após o \textit{commit} da época 1;
@@ -494,7 +503,7 @@ O \textit{write buffer} e os \textit{row buffers} são voláteis. Por isso, é p
 Assim, $y$ já está na NVM quando é copiado para o \textit{log}, e o registro já está gravado quando $z$ o substitui. Se o \textit{logging} fosse atendido antes da escrita de $y$, a memória copiaria $x$, um valor ainda mais antigo. A aplicação não espera por essas operações, a menos que o \textit{write buffer} esteja cheio. Duas situações seguem a mesma ordem. Se um bloco da época 1 ainda não enviado ao \textit{buffer} for modificado na época 2, seu valor é enviado antes da modificação. E, se um bloco for lido enquanto seu valor ainda está no \textit{buffer}, o próprio \textit{buffer} o fornece, e o \textit{logging} entra na fila. Pela mesma razão, o \textit{buffer} não pode combinar escritas de épocas diferentes ao mesmo endereço, pois o valor final de cada época precisa chegar à NVM\@.
 % [AUTHOR_INPUT: ordenação pelo write buffer (FIFO) proposta em 08/12/2026 a pedido do autor; validar com os orientadores. O código público (WriteBufferPerfModel) combina escritas comparando só o endereço, não a época: ajustar, e confirmar se a opção esteve ativa nos experimentos.]
 
-\paragraph{Na LoW} O valor antigo e o novo passam por \textit{row buffers} diferentes: $y$ fica no de \textit{log}, e $z$, no de dados. Enquanto nenhum deles é fechado, as células ainda contêm $y$. O controlador sempre fecha primeiro o \textit{row buffer} de \textit{log}, e $y$ pode ser recuperado qualquer que seja o momento da falha:
+\paragraph{Na LoW.} O valor antigo e o novo passam por \textit{row buffers} diferentes: $y$ fica no de \textit{log}, e $z$, no de dados. Enquanto nenhum deles é fechado, as células ainda contêm $y$. O controlador sempre fecha primeiro o \textit{row buffer} de \textit{log}, e $y$ pode ser recuperado qualquer que seja o momento da falha:
 
 \begin{itemize}
     \item \textbf{antes do fechamento do \textit{log}:} o registro se perde, mas as células de dados ainda contêm $y$;
@@ -577,9 +586,9 @@ Os blocos dessa área são mantidos permanentemente na LLC\@. Além de agilizar 
 
 O DONUTS foi implementado no Sniper~\cite{carlson2011sniper}, um simulador de arquiteturas \textit{multi-core} x86-64. O desenvolvimento acompanhou as etapas descritas na \autoref{sec:Contribuicoes}, e as modificações concentram-se em dois componentes do simulador.
 
-\paragraph{Cache} Cada bloco de cache recebeu o campo EID, a LLC passou a empregar a política LRU-R, e os eventos de \textit{commit} foram acrescentados ao controlador da LLC~\cite{kruger2021donuts}. Os limiares e os limites do \textit{watchdog} são parâmetros de configuração.
+\paragraph{Cache.} Cada bloco de cache recebeu o campo EID, a LLC passou a empregar a política LRU-R, e os eventos de \textit{commit} foram acrescentados ao controlador da LLC~\cite{kruger2021donuts}. Os limiares e os limites do \textit{watchdog} são parâmetros de configuração.
 
-\paragraph{Controlador de memória} Para representar melhor as NVMs, o modelo de memória passou a admitir latências distintas para leitura e escrita, uma vez que tecnologias como a PCM apresentam tempos diferentes para as duas operações~\cite{kruger2023donuts}. Sobre esse modelo foram implementadas duas versões do \textit{checkpoint}:
+\paragraph{Controlador de memória.} Para representar melhor as NVMs, o modelo de memória passou a admitir latências distintas para leitura e escrita, uma vez que tecnologias como a PCM apresentam tempos diferentes para as duas operações~\cite{kruger2023donuts}. Sobre esse modelo foram implementadas duas versões do \textit{checkpoint}:
 
 \begin{itemize}
     \item \textbf{Síncrona:} todos os blocos sujos são persistidos no caminho crítico, antes do início da próxima época.
@@ -600,11 +609,11 @@ As implementações estão disponíveis publicamente\footnote{\url{https://githu
 
 Descrito o mecanismo, é possível retomar as questões da \autoref{sec:DonutsQuestoes}. Esta seção responde \textit{como} o projeto do DONUTS atende a cada exigência; o \autoref{ch:Evaluation} verifica experimentalmente \textit{em que medida} o faz.
 
-\paragraph{Questão 1: transparência e persistência fora do caminho crítico} O DONUTS é transparente ao software (1a) porque todas as suas ações são desencadeadas por eventos que o hardware já observa. As épocas terminam em função da ocupação da cache ou do \textit{watchdog}, e os registros de \textit{log} são criados a partir dos próprios acessos à memória. Nenhuma dessas ações depende de transações, anotações ou recompilação.
+\paragraph{Questão 1: transparência e persistência fora do caminho crítico.} O DONUTS é transparente ao software (1a) porque todas as suas ações são desencadeadas por eventos que o hardware já observa. As épocas terminam em função da ocupação da cache ou do \textit{watchdog}, e os registros de \textit{log} são criados a partir dos próprios acessos à memória. Nenhuma dessas ações depende de transações, anotações ou recompilação.
 
 A persistência fica fora do caminho crítico (1b) por duas razões. A sobreposição permite que uma nova época execute enquanto a anterior é gravada, e o \textit{logging} é feito em segundo plano pela memória. A aplicação não espera pela gravação dos dados, exceto quando o \textit{write buffer} está cheio ou faltam regiões de \textit{log}. O fechamento do \textit{row buffer} de \textit{log} também pode atrasar acessos à memória. Esses três casos podem ser atenuados pelo dimensionamento das estruturas envolvidas. Há, por fim, a breve pausa do \textit{commit}, que não inclui gravações na NVM\@, e a espera das operações de entrada e saída pela persistência. O \autoref{ch:Evaluation} avalia esse efeito pelo \textit{overhead} de tempo de execução e pela comparação entre as versões síncrona e assíncrona.
 
-\paragraph{Questão 2: volume de escritas e tráfego} O DONUTS reduz o volume de escritas (2a) em duas frentes. Nas escritas de dados, a LRU-R retém os blocos sujos na cache, e o \textit{coalescing} faz com que cada um deles seja gravado uma única vez por época, com seu valor final. Nas escritas de \textit{log}, a LoW elimina os registros de blocos não modificados, e a política híbrida recorre a ela em todas as regiões para as quais a LoR não é mais indicada. A avaliação mede esse efeito pelo número de escritas na NVM, pela redução de registros e pelo consumo de energia.
+\paragraph{Questão 2: volume de escritas e tráfego.} O DONUTS reduz o volume de escritas (2a) em duas frentes. Nas escritas de dados, a LRU-R retém os blocos sujos na cache, e o \textit{coalescing} faz com que cada um deles seja gravado uma única vez por época, com seu valor final. Nas escritas de \textit{log}, a LoW elimina os registros de blocos não modificados, e a política híbrida recorre a ela em todas as regiões para as quais a LoR não é mais indicada. A avaliação mede esse efeito pelo número de escritas na NVM, pela redução de registros e pelo consumo de energia.
 
 O PIM reduz o tráfego entre processador e memória (2b): como os registros são criados dentro dos chips, os dados de \textit{log} não percorrem o canal de memória em nenhuma das estratégias. A avaliação mede esse efeito pelo uso de largura de banda.
 

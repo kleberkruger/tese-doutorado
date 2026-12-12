@@ -17,7 +17,7 @@
     \node[dat] (reg\k) at (8.6,0) {registro};
     \draw[thick,fill=white] (2.4,1.0) rectangle (3.7,1.5) node[midway] {linha};
     \draw[thick,fill=white] (3.7,1.0) rectangle (5.0,1.5) node[midway] {coluna};
-    \draw[arr] (act\k) -- node[above] {tRAS} (lrd\k);
+    \draw[arr] (act\k) -- node[above] {tRCD} (lrd\k);
     \draw[arr] (lrd\k) -- node[above,font=\scriptsize] {$\mathrm{tCAS}_{data}$} (dat\k);
     \draw[arr] (dat\k) -- (log\k);
     \draw[arr] (log\k) -- node[above] {$\mathrm{tCAS}_{log}$} (reg\k);
