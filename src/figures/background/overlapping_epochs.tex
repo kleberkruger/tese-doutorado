@@ -3,8 +3,8 @@
 \definecolor{epgreen}{RGB}{106,168,79}
 \definecolor{epred}{RGB}{230,80,80}
 \tikzset{
-  epexec/.style={draw,thick,fill=white,minimum height=0.45cm,inner sep=0pt,font=\footnotesize,anchor=south west},
-  epckpt/.style={draw,thick,fill=black!35,minimum height=0.45cm,inner sep=0pt,font=\footnotesize,anchor=south west},
+  epexec/.style={draw,thick,fill=white,minimum height=0.58cm,inner sep=0pt,text height=1.5ex,text depth=0.35ex,font=\footnotesize,anchor=south west},
+  epckpt/.style={draw,thick,fill=black!35,minimum height=0.58cm,inner sep=0pt,text height=1.5ex,text depth=0.35ex,font=\footnotesize,anchor=south west},
   epbrace/.style={decorate,decoration={brace,amplitude=5pt},very thick,#1},
   eplbl/.style={font=\footnotesize\bfseries},
   epsym/.style={font=\footnotesize}
@@ -16,18 +16,18 @@
   \node[epexec,minimum width=2.6cm] at (6.0,0) {execução};
   \node[epckpt,minimum width=2.6cm] at (8.6,0) {\textit{checkpointing}};
   % linha inferior: época 1
-  \node[epexec,minimum width=3.0cm] at (3.0,-0.45) {execução};
-  \node[epckpt,minimum width=2.35cm] at (6.0,-0.45) {\textit{checkpointing}};
+  \node[epexec,minimum width=3.0cm] at (3.0,-0.58) {execução};
+  \node[epckpt,minimum width=2.5cm] at (6.0,-0.58) {\textit{checkpointing}\hspace{0.28cm}\mbox{}};
   \draw[-{Stealth[length=7pt]},very thick] (-0.2,0) -- (11.7,0);
   % chaves das épocas
-  \draw[epbrace=epred] (0.05,0.6) -- (5.55,0.6) node[midway,above=6pt,eplbl] {Época 0 (penúltima época)};
-  \draw[epbrace=epblue] (6.05,0.6) -- (11.15,0.6) node[midway,above=6pt,eplbl] {Época 2 (época ativa)};
-  \draw[epbrace=epgreen] (8.35,-0.6) -- (3.05,-0.6) node[midway,below=6pt,eplbl] {Época 1 (última época)};
+  \draw[epbrace=epred] (0.05,0.73) -- (5.55,0.73) node[midway,above=6pt,eplbl] {Época 0 (penúltima época)};
+  \draw[epbrace=epblue] (6.05,0.73) -- (11.15,0.73) node[midway,above=6pt,eplbl] {Época 2 (época ativa)};
+  \draw[epbrace=epgreen] (8.45,-0.73) -- (3.05,-0.73) node[midway,below=6pt,eplbl] {Época 1 (última época)};
   % instante t
-  \draw[epblue,very thick,dashed] (8.2,-1.45) -- (8.2,0.55);
-  \node[epblue,font=\footnotesize\bfseries,anchor=west] at (8.22,-1.3) {$t$};
+  \draw[epblue,very thick,dashed] (8.3,-1.6) -- (8.3,0.68);
+  \node[epblue,font=\footnotesize\bfseries,anchor=west] at (8.34,-1.45) {$t$};
   % rótulos W_active, C_penult e C_last
-  \draw[thick] (6.25,0.12) -- (6.25,1.2) node[above,epsym] {$W_{\mathit{active}}$};
-  \draw[thick] (3.2,0.2) -- (2.6,-0.75) node[below,epsym] {$C_{\mathit{penult}}$};
-  \draw[thick] (8.25,-0.3) -- (8.9,-0.85) node[below right=-2pt,epsym] {$C_{\mathit{last}}$};
+  \draw[thick] (6.25,0.12) -- (6.25,1.35) node[above,epsym] {$W_{\mathit{active}}$};
+  \draw[thick] (3.14,0.15) -- (2.6,-0.9) node[below,epsym] {$C_{\mathit{penult}}$};
+  \draw[thick] (8.42,-0.35) -- (9.05,-0.95) node[below right=-2pt,epsym] {$C_{\mathit{last}}$};
 \end{tikzpicture}

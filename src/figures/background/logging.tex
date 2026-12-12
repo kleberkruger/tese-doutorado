@@ -9,8 +9,8 @@
   lgpair/.style={lgblk,minimum width=1.0cm,font=\scriptsize,fill=orange!22},
   lgcache/.style={draw,very thick,minimum width=5.2cm,minimum height=1.05cm},
   lgmc/.style={draw,very thick,fill=blue!8,minimum width=5.2cm,minimum height=0.55cm,font=\footnotesize},
-  lgnvm/.style={draw,very thick,fill=black!6,minimum width=5.2cm,minimum height=1.55cm},
-  lgreg/.style={draw,thick,fill=black!14,minimum width=2.6cm,minimum height=1.05cm},
+  lgnvm/.style={draw,very thick,fill=black!6,minimum width=5.2cm,minimum height=1.9cm},
+  lgreg/.style={draw,thick,fill=black!14,minimum width=2.35cm,minimum height=1.3cm},
   a1/.style={-{Stealth[length=6pt]},very thick,color=lgdark},
   a2/.style={-{Stealth[length=6pt]},very thick,color=lglight},
   lgstep/.style={circle,fill=#1,text=white,font=\scriptsize\bfseries,inner sep=1.2pt},
@@ -21,10 +21,10 @@
   \node[lgcache] (cache) at (2.6,0) {};
   \node[anchor=north west,font=\footnotesize,align=left] at (cache.north west) {Remoções};
   \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (cache.west) {Cache};
-  \node[lgnvm] (nvm) at (2.6,-3.35) {};
+  \node[lgnvm] (nvm) at (2.6,-3.5) {};
   \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (nvm.west) {NVM};
-  \node[lgreg] (real) at (1.3,-3.6) {};
-  \node[lgreg] (logr) at (3.9,-3.6) {};
+  \node[lgreg] (real) at (1.35,-3.65) {};
+  \node[lgreg] (logr) at (3.85,-3.65) {};
   \node[lglbl,anchor=south] at (real.south) {Endereços originais};
   \node[lglbl,anchor=south] at (logr.south) {#1};
 }
@@ -35,8 +35,8 @@
     \lgbase{\textit{Redo buffer}}
     \lgmc
     \node[lgnew] (ca) at (3.3,0) {A1};  \node[lgnew] (cb) at (4.45,0) {B1};
-    \node[lgold] (ra) at (0.75,-3.4) {A0}; \node[lgold] (rb) at (1.85,-3.4) {B0};
-    \node[lgnew] (la) at (3.35,-3.4) {A1}; \node[lgnew] (lb) at (4.45,-3.4) {B1};
+    \node[lgold] (ra) at (0.8,-3.45) {A0}; \node[lgold] (rb) at (1.9,-3.45) {B0};
+    \node[lgnew] (la) at (3.3,-3.45) {A1}; \node[lgnew] (lb) at (4.4,-3.45) {B1};
     % (1) remoções gravadas no redo buffer
     \draw[a1] (ca.south) -- (ca.south |- 0,-1.225);
     \draw[a1] (cb.south) -- (cb.south |- 0,-1.225);
@@ -48,16 +48,16 @@
     \draw[a2] (ra.north |- 0,-1.775) -- (ra.north);
     \draw[a2] (rb.north |- 0,-1.775) -- (rb.north);
     \node[lgstep=lgdark] at (3.9,-0.85) {1};
-    \node[lgstep=lglight] at (2.6,-2.35) {2};
-    \node[font=\footnotesize\bfseries] at (2.6,-4.6) {(a) \textit{Redo logging}};
+    \node[lgstep=lglight] at (2.6,-2.16) {2};
+    \node[font=\footnotesize\bfseries] at (2.6,-4.9) {(a) \textit{Redo logging}};
   \end{scope}
   % ------------------------------------------------ (b) Undo logging
-  \begin{scope}[xshift=5.8cm]
+  \begin{scope}[xshift=6.1cm]
     \lgbase{\textit{Undo log}}
     \lgmc
     \node[lgnew] (ca) at (3.3,0) {A1};  \node[lgnew] (cb) at (4.45,0) {B1};
-    \node[lgnew] (ra) at (0.75,-3.4) {A1}; \node[lgnew] (rb) at (1.85,-3.4) {B1};
-    \node[lgold] (la) at (3.35,-3.4) {A0}; \node[lgold] (lb) at (4.45,-3.4) {B0};
+    \node[lgnew] (ra) at (0.8,-3.45) {A1}; \node[lgnew] (rb) at (1.9,-3.45) {B1};
+    \node[lgold] (la) at (3.3,-3.45) {A0}; \node[lgold] (lb) at (4.4,-3.45) {B0};
     % (1) valores antigos lidos dos endereços originais e gravados no log
     \draw[a2] ([xshift=-6pt]ra.north) -- ([xshift=-6pt]ra.north |- 0,-1.775);
     \draw[a2] ([xshift=-6pt]rb.north) -- ([xshift=-6pt]rb.north |- 0,-1.775);
@@ -68,17 +68,17 @@
     \draw[a1] (cb.south) -- (cb.south |- 0,-1.225);
     \draw[a1] ([xshift=6pt]ra.north |- 0,-1.775) -- ([xshift=6pt]ra.north);
     \draw[a1] ([xshift=6pt]rb.north |- 0,-1.775) -- ([xshift=6pt]rb.north);
-    \node[lgstep=lglight] at (2.6,-2.35) {1};
+    \node[lgstep=lglight] at (2.6,-2.16) {1};
     \node[lgstep=lgdark] at (3.9,-0.85) {2};
-    \node[font=\footnotesize\bfseries] at (2.6,-4.6) {(b) \textit{Undo logging}};
+    \node[font=\footnotesize\bfseries] at (2.6,-4.9) {(b) \textit{Undo logging}};
   \end{scope}
   % ------------------------------------------------ (c) Undo+redo logging
-  \begin{scope}[xshift=11.6cm]
+  \begin{scope}[xshift=12.2cm]
     \lgbase{\textit{Log} (antigo/novo)}
     \lgmc
     \node[lgnew] (ca) at (3.3,0) {A1};  \node[lgnew] (cb) at (4.45,0) {B1};
-    \node[lgnew] (ra) at (0.75,-3.4) {A1}; \node[lgnew] (rb) at (1.85,-3.4) {B1};
-    \node[lgpair] (la) at (3.35,-3.4) {A0/A1}; \node[lgpair] (lb) at (4.45,-3.4) {B0/B1};
+    \node[lgnew] (ra) at (0.8,-3.45) {A1}; \node[lgnew] (rb) at (1.9,-3.45) {B1};
+    \node[lgpair] (la) at (3.3,-3.45) {A0/A1}; \node[lgpair] (lb) at (4.4,-3.45) {B0/B1};
     % (1) registro com valor antigo e novo
     \draw[a2] ([xshift=-6pt]ra.north) -- ([xshift=-6pt]ra.north |- 0,-1.775);
     \draw[a2] ([xshift=-6pt]rb.north) -- ([xshift=-6pt]rb.north |- 0,-1.775);
@@ -89,8 +89,8 @@
     \draw[a1] (cb.south) -- (cb.south |- 0,-1.225);
     \draw[a1] ([xshift=6pt]ra.north |- 0,-1.775) -- ([xshift=6pt]ra.north);
     \draw[a1] ([xshift=6pt]rb.north |- 0,-1.775) -- ([xshift=6pt]rb.north);
-    \node[lgstep=lglight] at (2.6,-2.35) {1};
+    \node[lgstep=lglight] at (2.6,-2.16) {1};
     \node[lgstep=lgdark] at (3.9,-0.85) {2};
-    \node[font=\footnotesize\bfseries] at (2.6,-4.6) {(c) \textit{Undo+redo logging}};
+    \node[font=\footnotesize\bfseries] at (2.6,-4.9) {(c) \textit{Undo+redo logging}};
   \end{scope}
 \end{tikzpicture}

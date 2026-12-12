@@ -1,0 +1,31 @@
+% Mecanismos anteriores: o dado e o registro de log atravessam o canal de memória.
+% Versão em português de others_propose.pdf, no estilo das demais figuras.
+\definecolor{prdark}{RGB}{31,71,136}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  prbox/.style={draw,very thick,fill=white,align=center,minimum width=2.8cm},
+  prtag/.style={draw,very thick,rounded corners=3pt,font=\scriptsize,minimum height=0.5cm,inner xsep=4pt,inner ysep=2pt},
+  prarr/.style={-{Stealth[length=6pt]},thick},
+  prbus/.style={line width=2.2pt,prdark}]
+  \node[prbox,fill=green!15,minimum height=0.9cm] (cpu) at (1.4,0) {Processador};
+  \node[prbox,minimum height=1.76cm] (cache) at (1.4,-2.4) {};
+  \node at (0.95,-2.12) {$A =$};
+  \node (velho) at (1.42,-2.12) {$x$};
+  \draw[red!75!black,semithick] ([xshift=-4pt,yshift=-3.5pt]velho.center) -- ([xshift=4pt,yshift=3.5pt]velho.center);
+  \node at (1.82,-2.12) {$\mathbf{y}$};
+  \node at (1.4,-2.72) {Cache volátil};
+  \draw[prarr] (cpu.south) -- node[right=2pt,font=\scriptsize\ttfamily] {store[A]=y} (cache.north);
+  % buffer de log
+  \foreach \k in {0,...,3} \draw[very thick,fill=white] (4.2,-1.52-\k*0.44) rectangle ++(2.0,-0.44);
+  \node[font=\scriptsize] at (5.2,-1.74) {$A\!: x \rightarrow y$};
+  \draw[prarr] (2.8,-1.96) -- (4.2,-1.96);
+  \node[font=\scriptsize,align=center,anchor=north] at (3.5,-2.04) {registro\\de \textit{log}};
+  % canal de memória
+  \draw[prbus] (1.4,-3.28) |- (3.9,-4.0);
+  \draw[prbus] (5.2,-3.28) |- (3.9,-4.0);
+  \draw[prbus,-{Stealth[length=10pt]}] (3.9,-4.0) -- (3.9,-5.4);
+  \node[prtag,fill=orange!35] at (2.6,-4.0) {linha de cache};
+  \node[prtag,fill=green!25] at (4.62,-4.0) {\textit{log}};
+  \node[anchor=west,align=left,text=red!75!black,font=\footnotesize\bfseries] at (4.15,-4.8) {mais tráfego\\no canal};
+  \draw[very thick,fill=black!6] (0,-5.4) rectangle (6.2,-7.05);
+  \node[font=\footnotesize\bfseries] at (3.1,-6.225) {NVM};
+\end{tikzpicture}

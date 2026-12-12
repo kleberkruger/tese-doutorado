@@ -8,8 +8,8 @@
   plold/.style={plblk,fill=orange!12},
   plcache/.style={draw,very thick,minimum width=6.0cm,minimum height=1.0cm},
   plmc/.style={draw,very thick,fill=blue!8,minimum width=6.0cm,minimum height=0.55cm,font=\footnotesize},
-  plnvm/.style={draw,very thick,fill=black!6,minimum width=6.0cm,minimum height=2.4cm},
-  plreg/.style={draw,thick,fill=black!14,minimum width=2.3cm,minimum height=1.15cm},
+  plnvm/.style={draw,very thick,fill=black!6,minimum width=6.0cm,minimum height=2.65cm},
+  plreg/.style={draw,thick,fill=black!14,minimum width=2.4cm,minimum height=1.3cm},
   plpim/.style={draw,very thick,fill=green!15,minimum width=1.5cm,minimum height=0.55cm,font=\footnotesize},
   b1/.style={-{Stealth[length=6pt]},very thick,color=pldark},
   b2/.style={-{Stealth[length=6pt]},very thick,color=pllight},
@@ -29,14 +29,14 @@
     \fill[black!4] (0,-1.75) rectangle (6.0,-2.65);
     \draw[black!35,dashed] (0,-1.75) -- (6.0,-1.75) (0,-2.65) -- (6.0,-2.65);
     \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (0,-2.2) {Canal};
-    \node[plnvm] (nvm) at (3.0,-4.0) {};
+    \node[plnvm] (nvm) at (3.0,-4.125) {};
     \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (nvm.west) {NVM};
-    \node[plreg] (orig) at (1.35,-4.45) {};
-    \node[plreg] (logr) at (4.65,-4.45) {};
+    \node[plreg] (orig) at (1.4,-4.6) {};
+    \node[plreg] (logr) at (4.6,-4.6) {};
     \node[pllbl,anchor=south] at (orig.south) {Endereço original};
     \node[pllbl,anchor=south] at (logr.south) {\textit{Undo log}};
-    \node[plnew] (oa\pim) at (1.35,-4.2) {A1};
-    \node[plold] (la\pim) at (4.65,-4.2) {A0};
+    \node[plnew] (oa\pim) at (1.4,-4.33) {A1};
+    \node[plold] (la\pim) at (4.6,-4.33) {A0};
   \end{scope}
   }
   % ------------------------------------------------ (a) controlador de memória
@@ -52,7 +52,7 @@
     \node[plstep=pllight] at (5.15,-3.3) {2};
     \node[plstep=pldark] at (5.0,-0.75) {3};
     \node[pllbl,text=red!70!black] at (3.0,-2.2) {3 transferências};
-    \node[font=\footnotesize\bfseries] at (3.0,-5.6) {(a) \textit{Undo logging} pelo controlador};
+    \node[font=\footnotesize\bfseries] at (3.0,-5.85) {(a) \textit{Undo logging} pelo controlador};
   \end{scope}
   % ------------------------------------------------ (b) PIM
   \begin{scope}[xshift=7.0cm]
@@ -65,9 +65,9 @@
     % (3) gravação do novo valor
     \draw[b1] (pim.west) -| (oa1.north);
     \node[plstep=pldark] at (5.0,-0.75) {1};
-    \node[plstep=pllight] at (3.0,-3.95) {2};
+    \node[plstep=pllight] at (3.0,-4.08) {2};
     \node[plstep=pldark] at (0.95,-3.3) {3};
     \node[pllbl,text=red!70!black] at (3.0,-2.2) {1 transferência};
-    \node[font=\footnotesize\bfseries] at (3.0,-5.6) {(b) \textit{Undo logging} via PIM};
+    \node[font=\footnotesize\bfseries] at (3.0,-5.85) {(b) \textit{Undo logging} via PIM};
   \end{scope}
 \end{tikzpicture}

@@ -1,43 +1,42 @@
 % Visão geral dos componentes do DONUTS. Em verde, o que o mecanismo acrescenta ou modifica.
 \begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
-  box/.style={draw,thick,fill=white,align=center,inner sep=2pt},
+  box/.style={draw,thick,fill=white,align=center,inner sep=4pt},
   add/.style={box,fill=green!18},
   arr/.style={-{Stealth[length=6pt]},thick},
   darr/.style={{Stealth[length=6pt]}-{Stealth[length=6pt]},thick}]
   % ---------------------------------------------------------- processador
-  \draw[thick,dashed,black!60] (0,0) rectangle (6.9,6.6);
-  \node[anchor=north west,font=\footnotesize\bfseries] at (0.05,6.55) {Chip do processador};
-  \node[box,minimum width=6.2cm,minimum height=0.7cm] (core) at (3.45,5.55) {Núcleos e caches privadas (L1 e L2)};
-  \draw[thick,fill=black!4] (0.35,2.35) rectangle (6.55,4.75);
-  \node[anchor=north west,font=\footnotesize\bfseries] at (0.4,4.7) {LLC};
-  \node[add,minimum width=2.75cm,minimum height=0.75cm] at (1.9,3.7) {Política de\\substituição LRU-R};
-  \node[add,minimum width=2.75cm,minimum height=0.75cm] at (5.0,3.7) {Campo EID\\em cada bloco};
-  \node[add,minimum width=5.85cm,minimum height=0.6cm] at (3.45,2.8) {Eventos de \textit{commit} (limiares e \textit{watchdog})};
-  \draw[darr] (core.south) -- (3.45,4.75);
-  \draw[thick,fill=black!4] (0.35,0.2) rectangle (6.55,1.85);
-  \node[anchor=north west,font=\footnotesize\bfseries] at (0.4,1.8) {Controlador de memória};
-  \node[box,minimum width=1.75cm,minimum height=0.85cm] at (1.4,0.75) {\textit{Write}\\\textit{buffer}};
-  \node[add,minimum width=1.95cm,minimum height=0.85cm] at (3.4,0.75) {Comandos\\estendidos};
-  \node[add,minimum width=1.95cm,minimum height=0.85cm] at (5.5,0.75) {\textit{Epoch}\\\textit{Predictor}};
-  \draw[darr] (3.45,2.35) -- (3.45,1.85);
+  \draw[thick,dashed,black!60] (0,0) rectangle (7.9,8.1);
+  \node[anchor=north west,font=\footnotesize\bfseries] at (0.3,7.95) {Chip do processador};
+  \node[box,minimum width=7.1cm,minimum height=0.8cm] (core) at (3.95,6.7) {Núcleos e caches privadas (L1 e L2)};
+  \draw[thick,fill=black!4] (0.4,2.9) rectangle (7.5,5.8);
+  \node[anchor=north west,font=\footnotesize\bfseries] at (0.5,5.7) {LLC};
+  \node[add,minimum width=3.2cm,minimum height=1.0cm] at (2.2,4.5) {Política de\\substituição LRU-R};
+  \node[add,minimum width=3.2cm,minimum height=1.0cm] at (5.7,4.5) {Campo EID\\em cada bloco};
+  \node[add,minimum width=6.7cm,minimum height=0.65cm] at (3.95,3.42) {Eventos de \textit{commit} (limiares e \textit{watchdog})};
+  \draw[darr] (core.south) -- (3.95,5.8);
+  \draw[thick,fill=black!4] (0.4,0.35) rectangle (7.5,2.35);
+  \node[anchor=north west,font=\footnotesize\bfseries] at (0.5,2.25) {Controlador de memória};
+  \node[box,minimum width=1.9cm,minimum height=1.0cm] at (1.55,1.05) {\textit{Write}\\\textit{buffer}};
+  \node[add,minimum width=2.2cm,minimum height=1.0cm] at (3.85,1.05) {Comandos\\estendidos};
+  \node[add,minimum width=2.1cm,minimum height=1.0cm] at (6.25,1.05) {\textit{Epoch}\\\textit{Predictor}};
+  \draw[darr] (3.95,2.9) -- (3.95,2.35);
   % ---------------------------------------------------------- módulo NVM
-  \draw[thick,dashed,black!60] (8.7,0) rectangle (14.6,6.6);
-  \node[anchor=north west,font=\footnotesize\bfseries] at (8.75,6.55) {Módulo de NVM};
+  \draw[thick,dashed,black!60] (9.8,0) rectangle (16.4,8.1);
+  \node[anchor=north west,font=\footnotesize\bfseries] at (10.1,7.95) {Módulo de NVM};
   \foreach \i in {0,...,7} {
-    \draw[thick,fill=blue!15] (8.95+\i*0.69,4.85) rectangle ++(0.56,1.1);
-    \fill[green!30] (8.95+\i*0.69+0.28,4.85) rectangle ++(0.28,0.27);
-    \draw (8.95+\i*0.69+0.28,4.85) rectangle ++(0.28,0.27);
+    \draw[thick,fill=blue!15] (10.2+\i*0.748,5.95) rectangle ++(0.56,1.15);
+    \draw[fill=green!30] (10.2+\i*0.748+0.2,6.03) rectangle ++(0.28,0.27);
   }
-  \draw[thick,fill=black!4] (9.0,0.2) rectangle (14.3,4.2);
-  \node[anchor=north west,font=\footnotesize\bfseries] at (9.05,4.15) {Chip de memória};
-  \draw[black!50,dashed] (8.95,4.85) -- (9.0,4.2) (9.51,4.85) -- (14.3,4.2);
-  \node[box,fill=blue!15,minimum width=2.0cm,minimum height=1.6cm] (dados) at (10.25,2.55) {Bancos\\de dados};
-  \node[add,minimum width=2.0cm,minimum height=1.6cm] (log) at (13.05,2.55) {Banco\\de \textit{log}};
-  \node[box,minimum width=2.0cm] (rbd) at (10.25,0.85) {\textit{Row buffer}};
-  \node[add,minimum width=2.0cm] (rbl) at (13.05,0.85) {\textit{Row buffer}\\de \textit{log}};
+  \draw[thick,fill=black!4] (10.2,0.35) rectangle (16.0,4.95);
+  \node[anchor=north west,font=\footnotesize\bfseries] at (10.3,4.85) {Chip de memória};
+  \draw[black!50,dashed] (10.2,5.95) -- (10.2,4.95) (10.76,5.95) -- (16.0,4.95);
+  \node[box,fill=blue!15,minimum width=2.1cm,minimum height=1.7cm] (dados) at (11.65,3.1) {Bancos\\de dados};
+  \node[add,minimum width=2.1cm,minimum height=1.7cm] (log) at (14.55,3.1) {Banco\\de \textit{log}};
+  \node[box,minimum width=2.1cm,minimum height=1.0cm] (rbd) at (11.65,1.15) {\textit{Row buffer}};
+  \node[add,minimum width=2.1cm,minimum height=1.0cm] (rbl) at (14.55,1.15) {\textit{Row buffer}\\de \textit{log}};
   \draw[darr] (dados) -- (rbd);
   \draw[arr] (rbl) -- (log);
   \draw[arr,very thick,green!50!black] (rbd.east) -- (rbl.west);
   % ---------------------------------------------------------- canal
-  \draw[darr,very thick] (6.55,1.0) -- (9.0,1.0) node[pos=0.5,above,align=center,font=\scriptsize] {canal de\\memória};
+  \draw[darr,very thick] (7.5,1.15) -- (10.2,1.15) node[pos=0.5,above=2pt,align=center,font=\scriptsize] {canal de\\memória};
 \end{tikzpicture}

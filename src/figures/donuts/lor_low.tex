@@ -1,31 +1,31 @@
 % Linha do tempo de uma mesma época sob LoR e LoW: A é lido e modificado; B é apenas lido.
 \begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
-  ev/.style={draw,thick,fill=white,minimum height=0.6cm,minimum width=1.75cm,inner sep=1pt,align=center},
+  ev/.style={draw,thick,fill=white,minimum height=0.8cm,minimum width=2.05cm,inner sep=2pt,align=center},
   lg/.style={ev,fill=green!25},ds/.style={ev,fill=red!20},
   lab/.style={anchor=east,align=right}]
-  \foreach \y/\t in {0/LoR,-4.0/LoW} {
+  \foreach \y/\t in {0/LoR,-4.2/LoW} {
   \begin{scope}[yshift=\y cm]
-    \node[font=\footnotesize\bfseries,anchor=east] at (-0.1,0.95) {\t};
-    \fill[blue!6] (0,0.6) rectangle (6.9,-1.7);
-    \fill[orange!10] (6.9,0.6) rectangle (12.7,-1.7);
-    \node[anchor=south] at (3.45,0.6) {execução da época};
-    \node[anchor=south] at (9.9,0.6) {persistência (segundo plano)};
-    \draw[thick,dashed,red!70!black] (6.9,1.1) -- (6.9,-1.8);
-    \node[red!70!black,anchor=north] at (6.9,-1.75) {\textit{commit}};
+    \node[font=\footnotesize\bfseries,anchor=east] at (-0.1,1.1) {\t};
+    \fill[blue!6] (0,0.75) rectangle (7.2,-1.8);
+    \fill[orange!10] (7.2,0.75) rectangle (13.0,-1.8);
+    \node[anchor=south] at (3.6,0.75) {execução da época};
+    \node[anchor=south] at (10.1,0.75) {persistência (segundo plano)};
+    \draw[thick,dashed,red!70!black] (7.2,1.25) -- (7.2,-1.9);
+    \node[red!70!black,anchor=north] at (7.2,-1.85) {\textit{commit}};
     \node[lab] at (-0.1,0.1) {Acessos};
-    \node[lab] at (-0.1,-1.1) {Banco de \textit{log}};
-    \node[ev] at (1.15,0.1) {leitura de $A$};
-    \node[ev] at (3.35,0.1) {leitura de $B$};
-    \node[ev] at (5.7,0.1) {escrita em $A$\\[-2pt](na cache)};
+    \node[lab] at (-0.1,-1.15) {Banco de \textit{log}};
+    \node[ev] at (1.25,0.1) {leitura de $A$};
+    \node[ev] at (3.6,0.1) {leitura de $B$};
+    \node[ev] at (5.95,0.1) {escrita em $A$\\[-2pt](na cache)};
   \end{scope}}
   % LoR
-  \node[lg] (l1) at (1.15,-1.1) {$A=x$}; \node[ds] (l2) at (3.35,-1.1) {$B=p$};
-  \draw[-{Stealth[length=5pt]},thick] (1.15,-0.2) -- (l1); \draw[-{Stealth[length=5pt]},thick] (3.35,-0.2) -- (l2);
-  \node[ev] at (9.9,0.1) {grava $A=y$};
+  \node[lg] (l1) at (1.25,-1.15) {$A=x$}; \node[ds] (l2) at (3.6,-1.15) {$B=p$};
+  \draw[-{Stealth[length=5pt]},thick] (1.25,-0.3) -- (l1); \draw[-{Stealth[length=5pt]},thick] (3.6,-0.3) -- (l2);
+  \node[ev] at (10.1,0.1) {grava $A=y$};
   % LoW
-  \begin{scope}[yshift=-4cm]
-  \node[ev] (w) at (9.9,0.1) {grava $A=y$};
-  \node[lg] (l3) at (9.9,-1.1) {$A=x$};
+  \begin{scope}[yshift=-4.2cm]
+  \node[ev] (w) at (10.1,0.1) {grava $A=y$};
+  \node[lg] (l3) at (10.1,-1.15) {$A=x$};
   \draw[-{Stealth[length=5pt]},thick] (w) -- (l3);
   \end{scope}
 \end{tikzpicture}

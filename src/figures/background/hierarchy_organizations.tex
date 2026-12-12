@@ -41,9 +41,9 @@
   \begin{scope}[xshift=7.6cm]
     \node[cpu] (cpu) at (0,0) {CPU};
     \node[cachebox] at (0,-0.2) {Cache};
-    \node[dram,minimum height=0.5cm] (m1) at (0,-1.75) {DRAM};
-    \node[nvm,minimum height=0.6cm,below=0.15cm of m1] (m2) {NVM};
-    \node[lbl] at (0.08,-2.78) {Memória principal};
+    \node[dram,minimum height=0.6cm] (m1) at (0,-1.7) {DRAM};
+    \node[nvm,minimum height=0.6cm,below=0.22cm of m1] (m2) {NVM};
+    \node[lbl] at (0.08,-2.9) {Memória principal};
     \node[diskl] (d) at (0,-4.0) {Dispositivo de\\armazenamento};
     \node[font=\scriptsize,anchor=north,text=black!55] at (0,-4.5) {Memória secundária};
     \draw[bus] (cpu.south) -- (m1.north);
@@ -54,8 +54,8 @@
   \begin{scope}[xshift=11.4cm]
     \node[cpu] (cpu) at (0,0) {CPU};
     \node[cachebox] at (0,-0.2) {Cache};
-    \node[dram,minimum width=1.15cm,inner xsep=0pt,minimum height=0.7cm] (m1) at (-0.65,-2.1) {DRAM};
-    \node[nvm,minimum width=1.15cm,inner xsep=0pt,minimum height=0.7cm,right=0.15cm of m1] (m2) {NVM};
+    \node[dram,minimum width=1.3cm,inner xsep=0pt,minimum height=0.75cm] (m1) at (-0.77,-2.1) {DRAM};
+    \node[nvm,minimum width=1.3cm,inner xsep=0pt,minimum height=0.75cm,right=0.24cm of m1] (m2) {NVM};
     \node[font=\scriptsize,anchor=west,align=left] at ([xshift=2pt]m2.east) {Memória\\principal};
     \node[diskl] (d) at (0,-4.0) {Dispositivo de\\armazenamento};
     \node[font=\scriptsize,anchor=north,text=black!55] at (0,-4.5) {Memória secundária};

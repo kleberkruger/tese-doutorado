@@ -19,38 +19,38 @@
 \begin{tikzpicture}[x=1cm,y=1cm]
   % ================================================= (a) Shadow paging
   \begin{scope}
-    \node[opbox,minimum width=7.2cm,minimum height=3.6cm] (nvm) at (3.4,-1.55) {};
+    \node[opbox,minimum width=7.2cm,minimum height=4.4cm] (nvm) at (3.4,-1.55) {};
     \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (nvm.west) {NVM};
     % raiz
     \node[draw,very thick,fill=blue!8,font=\footnotesize,minimum width=0.9cm,minimum height=0.5cm] (root) at (0.55,-1.55) {Raiz};
     % tabelas de mapeamento
-    \node[ophead] at (2.45,-0.2) {Tabela sombra};
-    \node[opcell] (sA) at (2.2,-0.45) {A}; \node[opcell] (sB) at (2.75,-0.45) {B};
-    \node[ophead,anchor=north] at (2.45,-2.85) {Tabela corrente};
-    \node[opcell] (cA) at (2.2,-2.6) {A}; \node[opcell] (cB) at (2.75,-2.6) {B};
+    \node[ophead] at (2.7,0.05) {Tabela sombra};
+    \node[opcell] (sA) at (2.7,-0.2) {A}; \node[opcell] (sB) at (2.7,-0.65) {B};
+    \node[ophead,anchor=north] at (2.7,-3.2) {Tabela corrente};
+    \node[opcell] (cA) at (2.7,-2.5) {A}; \node[opcell] (cB) at (2.7,-2.95) {B};
     % páginas de dados
-    \node[opold] (A0) at (5.0,0.0) {A0};
-    \node[opold] (B0) at (5.0,-1.2) {B0};
-    \node[opnew] (A1) at (5.0,-2.6) {A1};
+    \node[opold] (A0) at (5.0,0.1) {A0};
+    \node[opold] (B0) at (5.0,-1.1) {B0};
+    \node[opnew] (A1) at (5.0,-2.8) {A1};
     % ponteiros das tabelas
     \draw[ptr] (sA.east) to[out=0,in=180] (A0.west);
-    \draw[ptr] (sB.east) to[out=-10,in=180] (B0.west);
+    \draw[ptr] (sB.east) to[out=0,in=180] (B0.west);
     \draw[ptr] (cA.east) to[out=0,in=180] (A1.west);
-    \draw[ptr] (cB.east) to[out=10,in=200] (B0.south west);
+    \draw[ptr] (cB.east) to[out=0,in=200] (B0.south west);
     % raiz: antes (sólido) e depois da troca (tracejado)
-    \draw[ptr] (root.north) |- ([xshift=-2pt]sA.west);
-    \draw[op2,dashed] (root.south) |- ([xshift=-2pt]cA.west);
+    \draw[ptr] (root.north) |- ([xshift=-2pt]sA.south west);
+    \draw[op2,dashed] (root.south) |- ([xshift=-2pt]cA.south west);
     % (1) cópia da página e modificação
     \draw[op1] (A0.east) to[out=-30,in=30] (A1.east);
-    \node[font=\scriptsize,align=center] at (5.0,-1.9) {cópia e\\modificação};
+    \node[font=\scriptsize,align=center] at (5.0,-1.95) {cópia e\\modificação};
     \node[opstep=opdark] at (6.05,-0.7) {1};
-    \node[opstep=oplight] at (0.25,-2.35) {2};
-    \node[font=\scriptsize,anchor=south] at (1.35,-2.6) {troca atômica};
-    \node[font=\footnotesize\bfseries] at (3.4,-3.75) {(a) \textit{Shadow paging}};
+    \node[opstep=oplight] at (0.25,-2.3) {2};
+    \node[font=\scriptsize,anchor=south] at (1.5,-2.7) {troca atômica};
+    \node[font=\footnotesize\bfseries] at (3.4,-4.15) {(a) \textit{Shadow paging}};
   \end{scope}
   % ================================================= (b) Estrutura em log
   \begin{scope}[xshift=8.1cm]
-    \node[opbox,minimum width=7.2cm,minimum height=3.6cm] (nvm) at (3.4,-1.55) {};
+    \node[opbox,minimum width=7.2cm,minimum height=4.4cm] (nvm) at (3.4,-1.55) {};
     \node[anchor=south,rotate=90,font=\footnotesize\bfseries] at (nvm.west) {NVM};
     % índice
     \node[ophead] at (1.0,-0.2) {Índice};
@@ -60,7 +60,7 @@
       \node[\st] (\n) at (0.85+\i*1.2,-2.6) {\t};
     }
     \node[font=\scriptsize,text=black!55,anchor=north] at (l0.south) {obsoleto};
-    \node[font=\scriptsize] at (3.05,-3.15) {Área de \textit{log}};
+    \node[font=\scriptsize,anchor=north] at ($(l1.south)!0.5!(l2.south)$) {Área de \textit{log}};
     \node[font=\scriptsize,anchor=north] at ($(l3.south)!0.5!(l4.south)$) {espaço livre};
     % (1) anexação da nova versão ao final do log
     \draw[op1] (4.1,-1.25) node[above,font=\scriptsize,text=black,align=center] {nova versão} -- (l2.north east);
@@ -70,6 +70,6 @@
     \draw[ptr] (iB.south) to[out=-70,in=90] (l1.north);
     \draw[ptr,black!40,dashed] ([xshift=-6pt]iA.south) to[out=-100,in=90] (l0.north);
     \node[opstep=oplight] at (2.35,-1.2) {2};
-    \node[font=\footnotesize\bfseries] at (3.4,-3.75) {(b) Estrutura em \textit{log}};
+    \node[font=\footnotesize\bfseries] at (3.4,-4.15) {(b) Estrutura em \textit{log}};
   \end{scope}
 \end{tikzpicture}

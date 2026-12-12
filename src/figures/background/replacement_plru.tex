@@ -18,11 +18,11 @@
     \node[way] (w1) at (-0.55,-2.3) {B};
     \node[vict] (w2) at (0.55,-2.3) {C};
     \node[way] (w3) at (1.65,-2.3) {D};
-    \foreach \i in {0,...,3} \node[wl,below=0pt of w\i] {via \i};
+    \foreach \i in {0,...,3} \node[wl,below=1pt of w\i] {via \i};
     \draw[norm] (r) -- (l); \draw[path,->,>=Stealth] (r) -- (g);
     \draw[norm] (l) -- (w0.north); \draw[norm] (l) -- (w1.north);
     \draw[path,->,>=Stealth] (g) -- (w2.north); \draw[norm] (g) -- (w3.north);
-    \node[font=\footnotesize,align=center] at (0,-3.4) {(a) falha no acesso a E:\\ a vítima é C (via 2)};
+    \node[font=\footnotesize,align=center] at (0,-3.65) {(a) falha no acesso a E:\\ a vítima é C (via 2)};
   \end{scope}
   \begin{scope}[xshift=5.2cm]
     \node[bit,fill=yellow!35] (r) at (0,0) {0};
@@ -32,10 +32,10 @@
     \node[way] (w1) at (-0.55,-2.3) {B};
     \node[way,fill=red!20,font=\small\bfseries] (w2) at (0.55,-2.3) {E};
     \node[way] (w3) at (1.65,-2.3) {D};
-    \foreach \i in {0,...,3} \node[wl,below=0pt of w\i] {via \i};
+    \foreach \i in {0,...,3} \node[wl,below=1pt of w\i] {via \i};
     \draw[norm] (r) -- (l); \draw[norm] (r) -- (g);
     \draw[norm] (l) -- (w0.north); \draw[norm] (l) -- (w1.north);
     \draw[norm] (g) -- (w2.north); \draw[norm] (g) -- (w3.north);
-    \node[font=\footnotesize,align=center] at (0,-3.4) {(b) após a inserção de E:\\ bits do caminho invertidos};
+    \node[font=\footnotesize,align=center] at (0,-3.65) {(b) após a inserção de E:\\ bits do caminho invertidos};
   \end{scope}
 \end{tikzpicture}

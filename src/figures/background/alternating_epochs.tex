@@ -2,8 +2,8 @@
 \definecolor{epblue}{RGB}{21,87,204}
 \definecolor{epgreen}{RGB}{106,168,79}
 \tikzset{
-  epexec/.style={draw,thick,fill=white,minimum height=0.45cm,inner sep=0pt,font=\footnotesize,anchor=south west},
-  epckpt/.style={draw,thick,fill=black!35,minimum height=0.45cm,inner sep=0pt,font=\footnotesize,anchor=south west},
+  epexec/.style={draw,thick,fill=white,minimum height=0.58cm,inner sep=0pt,text height=1.5ex,text depth=0.35ex,font=\footnotesize,anchor=south west},
+  epckpt/.style={draw,thick,fill=black!35,minimum height=0.58cm,inner sep=0pt,text height=1.5ex,text depth=0.35ex,font=\footnotesize,anchor=south west},
   epbrace/.style={decorate,decoration={brace,amplitude=5pt,mirror},very thick,#1},
   eplbl/.style={font=\footnotesize\bfseries}
 }
@@ -13,10 +13,10 @@
   \node[epexec,minimum width=3.0cm] at (5.6,0) {execução};
   \node[epckpt,minimum width=2.6cm] at (8.6,0) {\textit{checkpointing}};
   \draw[-{Stealth[length=7pt]},very thick] (-0.2,0) -- (11.7,0);
-  \foreach \x in {3.0,5.6,8.6,11.2} \draw[very thick] (\x,0) -- (\x,1.1);
+  \foreach \x in {3.0,5.6,8.6,11.2} \draw[very thick] (\x,0) -- (\x,1.25);
   \foreach \a/\b in {3.0/5.6,8.6/11.2} {
-    \draw[{Stealth}-{Stealth},thick] (\a+0.08,0.8) -- (\b-0.08,0.8);
-    \node[fill=white,inner sep=1pt,font=\footnotesize\itshape] at ({(\a+\b)/2},0.8) {stall};
+    \draw[{Stealth}-{Stealth},thick] (\a+0.08,0.92) -- (\b-0.08,0.92);
+    \node[fill=white,inner sep=1pt,font=\footnotesize\itshape] at ({(\a+\b)/2},0.92) {stall};
   }
   \draw[epbrace=epblue] (0.05,-0.12) -- (5.55,-0.12) node[midway,below=6pt,eplbl] {Época 0};
   \draw[epbrace=epgreen] (5.65,-0.12) -- (11.15,-0.12) node[midway,below=6pt,eplbl] {Época 1};

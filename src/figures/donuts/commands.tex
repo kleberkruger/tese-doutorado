@@ -25,16 +25,16 @@
     \draw[arr] (lrd\k.north) -- (2.1,0.8) -- (4.35,0.8) -- (4.35,1.0);
     \draw[thick] (5.0,1.25) -| (5.35,0);
     \draw[arr] (dat\k.south) -- (4.55,-1.2) node[below] {saída};
-    \node[num] at (1.1,-0.35) {1}; \node[num] at (3.3,-0.35) {2}; \node[num] at (5.25,1.55) {3};
-    \node[num] at (5.2,-1.42) {4}; \node[num] at (7.35,-0.35) {5};
+    \node[num] at (1.1,-0.35) {1}; \node[num] at (3.3,-0.35) {2}; \node[num] at (5.4,1.6) {3};
+    \node[num] at (5.25,-1.42) {4}; \node[num] at (7.35,-0.35) {5};
   \end{scope}}
   \node[rotate=90,align=center] at (-1.25,0.6) {Demais acessos};
   \node[rotate=90,align=center] at (-1.25,-3.5) {Último acesso};
-  \draw[blue!70!black,very thick,dashed] (10.1,2.05) -- (10.1,-5.3);
-  \node[blue!70!black,above] at (10.1,2.05) {\textit{commit}};
-  \node[cmd,fill=orange!35] (ckp) at (10.1,-4.1) {CKP};
-  \node[cmd] (pre) at (11.7,-4.1) {PRE};
-  \node[cmd] (ac2) at (13.4,-4.1) {ACT};
+  \draw[blue!70!black,very thick,dashed] (10.45,2.05) -- (10.45,-5.3);
+  \node[blue!70!black,above] at (10.45,2.05) {\textit{commit}};
+  \node[cmd,fill=orange!35] (ckp) at (10.45,-4.1) {CKP};
+  \node[cmd] (pre) at (12.05,-4.1) {PRE};
+  \node[cmd] (ac2) at (13.75,-4.1) {ACT};
   \draw[arr] (ckp) -- (pre); \draw[arr] (pre) -- node[above] {tRP} (ac2);
-  \node[num] at (10.9,-4.45) {6};
+  \node[num] at (11.25,-4.45) {6};
 \end{tikzpicture}
