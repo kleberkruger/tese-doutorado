@@ -1,0 +1,90 @@
+\section{Memórias não voláteis} \label{sec:NVM}
+%=====================================================================
+
+As memórias não voláteis (NVMs), também referenciadas na literatura como memória persistente (PM), \textit{Storage Class Memory} (SCM) ou \textit{Non-Volatile Main Memory} (NVMM), preservam seu conteúdo na ausência de energia e são endereçáveis por byte. Essa combinação permite que as aplicações acessem dados persistentes diretamente por instruções de \textit{load} e \textit{store}, sem passar pela pilha de entrada e saída do sistema operacional.
+
+As principais tecnologias de NVM candidatas à memória principal são a memória de mudança de fase (PCM)~\cite{wong2010pcm, lee2009pcm}, a memória resistiva baseada em óxidos metálicos (ReRAM)~\cite{wong2012rram}, a memória ferroelétrica (FeRAM)~\cite{ramaswamy2023nvdram} e as memórias magnéticas STT-MRAM (\textit{Spin-Transfer Torque Magnetic RAM})~\cite{apalkov2013sttmram} e SOT-MRAM (\textit{Spin-Orbit Torque Magnetic RAM})~\cite{huang2025sotmram}. Apesar dos princípios físicos distintos, essas tecnologias compartilham, em graus variados, três características que as diferenciam da DRAM e que orientam o projeto dos mecanismos discutidos nesta tese~\cite{boukhobza2018emerging, liu2021nvmm}:
+
+\begin{itemize}
+    \item \textbf{Latência assimétrica:} em geral, as escritas são mais lentas e consomem mais energia que as leituras, de modo que cada escrita adicional na NVM tem custo maior que uma leitura.
+    \item \textbf{Resistência limitada a escritas (\textit{endurance}):} cada célula suporta um número finito de escritas antes de se desgastar, o que torna a vida útil do dispositivo inversamente proporcional ao volume de escritas que ele recebe. Técnicas de nivelamento de desgaste (\textit{wear leveling}) distribuem as escritas entre as células~\cite{qureshi2009startgap}, mas não reduzem o seu total.
+    \item \textbf{Densidade e ausência de \textit{refresh}:} as células não precisam ser periodicamente recarregadas~\cite{kultursay2013sttram, boukhobza2018emerging}, e algumas tecnologias oferecem maior densidade que a DRAM, o que favorece memórias principais de grande capacidade~\cite{lee2009pcm, qureshi2009scalable}.
+\end{itemize}
+
+\paragraph{Estado atual das tecnologias} Nos últimos anos, várias dessas tecnologias deixaram os protótipos de laboratório e passaram a ser fabricadas em escala industrial, sobretudo como memória embarcada~\cite{hellenbrand2024nvm}. A \autoref{tab:TecnologiasMemoria} reúne demonstrações publicadas entre 2022 e 2025, com os valores informados por cada trabalho. Como as condições de medição variam entre eles, os valores indicam o patamar alcançado por cada tecnologia, e não uma comparação direta entre elas.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Demonstrações recentes de NVM]{Demonstrações recentes de NVM, com os valores informados por cada trabalho.}
+    \label{tab:TecnologiasMemoria}
+    {\footnotesize
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}llccccc@{}}
+            \toprule
+            \textbf{Tecnologia} & \textbf{Trabalho} & \textbf{Capacidade} & \textbf{Leitura} & \textbf{Escrita} & \textbf{Resistência} & \textbf{Retenção} \\
+                                &                   &                     & \textbf{(ns)}    & \textbf{(ns)}    & \textbf{(ciclos)}    &                   \\
+            \midrule
+            STT-MRAM            & Samsung, 28~nm (2022)~\cite{lee2022sttmram, hellenbrand2024nvm} & --                  & 40                    & 160                   & $10^{14}$                     & 10 anos a 89\,$^\circ$C  \\
+            STT-MRAM            & TSMC, 16~nm (2023)~\cite{lee2023sttmram} & 32~Mb               & 6                     & --                    & $10^{6}$                      & 20 anos a 150\,$^\circ$C \\
+            STT-MRAM            & TSMC, 16~nm (2024)~\cite{lin2024sttmram, hellenbrand2024nvm} & 16~Mb               & 7,5                   & 20                    & $10^{12}$                     & 1 min a 125\,$^\circ$C   \\
+            SOT-MRAM            & Huang et al. (2025)~\cite{huang2025sotmram} & 64~kb               & --                    & $\sim$1               & --                            & $>$10 anos              \\
+            FeRAM               & Micron (2023)~\cite{ramaswamy2023nvdram, hellenbrand2024nvm} & 32~Gb               & --                    & --                    & $>10^{12}$                    & $>$10 anos a 55\,$^\circ$C \\
+            PCM                 & SK hynix, 20~nm (2022)~\cite{hong2022som, hellenbrand2024nvm} & --                  & $\leq$30              & $\leq$20              & $>10^{7}$                     & --                      \\
+            ReRAM               & TSMC, 12~nm (2024)~\cite{huang2024rram, hellenbrand2024nvm} & 32~Mb               & $\sim$21              & $\sim$21              & $10^{4}$                      & 10 anos a 105\,$^\circ$C \\
+            \bottomrule
+        \end{tabular}
+    }
+\end{table}
+% Samsung 28 nm: a resistência de 10^14 ciclos foi obtida a -25 °C (hellenbrand2024nvm). SOT-MRAM: o valor de escrita é o tempo de chaveamento do arranjo.
+
+A STT-MRAM é a mais madura dessas tecnologias. A Samsung a produz em massa desde 2019, como memória embarcada em 28~nm FD-SOI~\cite{hellenbrand2024nvm}, e as macros mais recentes da TSMC, em 16~nm, leem em 6 a 7,5~ns e escrevem em 20~ns~\cite{lee2023sttmram, lin2024sttmram}. A retenção é um parâmetro de projeto: nos dois trabalhos da TSMC, a macro que retém os dados por 20 anos suporta $10^{6}$ ciclos de escrita, enquanto a que retém por 1 minuto suporta $10^{12}$. A capacidade também avança: em 2025, a SK hynix e a Kioxia apresentaram um chip de STT-MRAM de 64~Gb com interface DDR4, construído com uma célula de ponto de cruzamento (\textit{cross-point}) de 0,001681~$\mu$m$^2$~\cite{hatsuda2025mram}. A SOT-MRAM, por sua vez, separa os caminhos de leitura e de escrita da célula, e um arranjo de 64~kb chaveia em cerca de 1~ns~\cite{huang2025sotmram}. Pela resistência a escritas que alcança, a MRAM é apontada como a tecnologia mais bem posicionada para substituir, no futuro, a SRAM e a DRAM~\cite{hellenbrand2024nvm}.
+
+Nas demais tecnologias, os avanços mais relevantes para a memória principal estão na densidade e na interface. A NVDRAM, uma memória ferroelétrica da Micron, reúne 32~Gb em duas camadas de células, usa o protocolo de comandos da LPDDR5, suporta mais de $10^{12}$ ciclos de escrita e atinge densidade de 0,45~Gb/mm$^2$, superior à da tecnologia de DRAM planar 1$\beta$ do mesmo fabricante~\cite{ramaswamy2023nvdram, hellenbrand2024nvm}. Na PCM, a SK hynix demonstrou uma memória de ponto de cruzamento de 20~nm voltada à interface CXL, com leitura em até 30~ns e escrita em até 20~ns~\cite{hong2022som}. A ReRAM já é produzida como memória embarcada, mas a resistência de $10^{4}$ ciclos da demonstração mais recente da TSMC~\cite{huang2024rram} a direciona, por ora, à substituição da memória \textit{flash} embarcada, e não da memória principal~\cite{hellenbrand2024nvm}.
+
+Os dados da \autoref{tab:TecnologiasMemoria} também mostram onde estão as limitações. A resistência a escritas fica abaixo da declarada para a DRAM, superior a $10^{15}$~\cite{ramaswamy2023nvdram}, e, com exceção da SOT-MRAM, as escritas são mais lentas que as leituras. Em consequência, o volume de escritas na NVM afeta, ao mesmo tempo, o desempenho, o consumo de energia e a vida útil do sistema. Por esse motivo, as escritas adicionais introduzidas pelos mecanismos de consistência, discutidas na \autoref{sec:Tecnicas}, são uma das principais métricas de avaliação desta tese.
+
+\paragraph{Latência no chip e no sistema} Os valores da \autoref{tab:TecnologiasMemoria} são, em sua maioria, medidos em macros, sem a interface e o controlador de memória. Em um chip de memória principal, o tempo de um acesso também depende do estado do banco. Na DRAM e nas NVMs com organização semelhante, os dados são acessados por meio de um \textit{row buffer}, que mantém a última linha (\textit{row}) lida do arranjo de células~\cite{kultursay2013sttram}. Se a linha desejada já está aberta, basta ler o dado no \textit{row buffer}, o que leva o tempo $t_{AA}$. Se não há linha aberta, é preciso antes ativar a linha desejada ($t_{RCD} + t_{AA}$). Se há outra linha aberta, também é preciso fechá-la ($t_{RP} + t_{RCD} + t_{AA}$). A \autoref{tab:LatenciaChip} aplica esse cálculo aos tempos publicados de dois chips de NVM e da DRAM com a qual cada fabricante os compara. Com a linha aberta, as NVMs ficam a 1,5 e 4~ns da DRAM correspondente. A diferença está na ativação da linha e, na NVDRAM, também em seu fechamento, quando parte dos dados lidos é regravada nas células.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Latência de leitura de chips de DRAM e de NVM]{Latência de leitura, em nanossegundos, de chips de DRAM e de NVM, calculada com os tempos publicados em~\cite{everspin2019stddr4, everspin2020emd4e, ramaswamy2023nvdram}.}
+    \label{tab:LatenciaChip}
+    {\small
+        \begin{tabular}{@{}lcccccc@{}}
+            \toprule
+            \textbf{Memória}  & $t_{AA}$ & $t_{RCD}$ & $t_{RP}$ & \textbf{Linha aberta} & \textbf{Linha fechada} & \textbf{Outra linha aberta} \\
+            \midrule
+            DRAM DDR4-2666    & 13,5     & 13,5      & 13,5     & 13,5                  & 27                     & 40,5                        \\
+            STT-MRAM Everspin & 15       & 135       & 7,5      & 15                    & 150                    & 157,5                       \\
+            \midrule
+            DRAM LPDDR5       & 22       & 18        & 18       & 22                    & 40                     & 58                          \\
+            NVDRAM Micron     & 26       & 85        & 80       & 26                    & 111                    & 191                         \\
+            \bottomrule
+        \end{tabular}
+    }
+\end{table}
+
+No sistema, a latência inclui ainda o caminho entre o processador e a memória. Yang et al.~\cite{yang2020optane} mediram, por software, a latência do Intel Optane DC Persistent Memory e da DRAM na mesma máquina (\autoref{tab:LatenciaOptane}). A leitura de 8~bytes inclui a rede do processador, o controlador de memória e o acesso à célula, e a aleatória é mais lenta que a sequencial porque não aproveita o \textit{buffer} interno do módulo, que guarda blocos de 256~bytes. A escrita, por sua vez, é concluída quando o dado chega à fila do controlador de memória, que é protegida contra quedas de energia pelo recurso ADR (\textit{Asynchronous DRAM Refresh}), e por isso leva quase o mesmo tempo nas duas memórias. Ela não mede, portanto, a gravação na célula, que o software não consegue observar~\cite{izraelevitz2019optane}. O custo das escritas aparece na vazão: um módulo Optane atinge 6,6~GB/s de leitura, mas apenas 2,3~GB/s de escrita~\cite{yang2020optane}.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Latência do Optane e da DRAM medida por software]{Latência, em nanossegundos, do Optane e da DRAM medida por software~\cite{yang2020optane}.}
+    \label{tab:LatenciaOptane}
+    {\small
+        \begin{tabular}{@{}lcccc@{}}
+            \toprule
+            \textbf{Memória} & \textbf{Leitura}    & \textbf{Leitura}   & \textbf{Escrita}            & \textbf{Escrita}         \\
+            & \textbf{sequencial} & \textbf{aleatória} & \textbf{(\texttt{ntstore})} & \textbf{(\texttt{clwb})} \\
+            \midrule
+            DRAM             & 81                  & 101                & 86                          & 57                       \\
+            Optane           & 169                 & 305                & 90                          & 62                       \\
+            \bottomrule
+        \end{tabular}
+    }
+\end{table}
+
+O Optane, lançado em 2019 e baseado na tecnologia 3D XPoint, era conectado ao mesmo barramento DDR dos módulos de DRAM~\cite{peng2019optane}. Como memória principal, ele lia de duas a três vezes mais devagar que a DRAM, tinha vazão de escrita limitada~\cite{yang2020optane} e dependia de plataformas que exigiam ao menos um módulo de DRAM~\cite{baldassin2021survey}. Em 2022, a Intel iniciou o encerramento do negócio Optane~\cite{intel2022form10q}, por razões econômicas: a produção não alcançou a escala necessária para torná-lo lucrativo~\cite{hellenbrand2024nvm}. Esses resultados caracterizam, portanto, uma tecnologia e um produto específicos, e não as NVMs em geral.
+
+\paragraph{Perspectivas} Os obstáculos que restam para a adoção da NVM como memória principal são, sobretudo, de custo e de escrita. Na indústria, o custo de produção pesa tanto quanto o desempenho, e nenhuma das tecnologias se destacou ainda como substituta definitiva das memórias atuais~\cite{hellenbrand2024nvm}. No caso da MRAM, o custo por bit ainda não compete com o da DRAM de alta densidade~\cite{wang2026mram}. A expectativa é de uma adoção gradual, primeiro em substituição à memória \textit{flash} embarcada e, depois, à SRAM e à DRAM~\cite{hellenbrand2024nvm}. Nesse percurso, as escritas continuam mais lentas e mais custosas que as leituras na maioria das tecnologias, e a resistência limitada faz do volume de escritas um fator de vida útil. Essas restrições não impedem o uso da NVM como memória principal, mas definem as condições para que ele seja vantajoso: o sistema precisa evitar escritas desnecessárias na NVM, que é justamente o custo que os mecanismos de consistência aumentam e que esta tese busca reduzir.
+
+Esse é o cenário-alvo desta tese: uma memória principal endereçável por byte que substitui integralmente a DRAM (\autoref{fig:OrganizacoesHierarquia}b), construída com uma das tecnologias descritas nesta seção e conectada ao processador por uma interface DDR ou CXL, sem dependência de um produto específico. A interface CXL (\textit{Compute Express Link}) é um padrão aberto que oferece acesso coerente à memória sobre a camada física do PCIe e não depende dos comandos específicos da DRAM~\cite{dassharma2024cxl}. Essa organização alia o desempenho dessas tecnologias à persistência e aproveita a densidade e a ausência de \textit{refresh} da NVM em toda a memória principal.

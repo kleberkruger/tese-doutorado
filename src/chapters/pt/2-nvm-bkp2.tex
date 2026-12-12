@@ -1,4 +1,5 @@
 \section{Memórias não voláteis} \label{sec:NVM}
+%=====================================================================
 
 As memórias não voláteis (NVMs), também referenciadas na literatura como memória persistente (PM), \textit{Storage Class Memory} (SCM) ou \textit{Non-Volatile Main Memory} (NVMM), preservam seu conteúdo na ausência de energia e são endereçáveis por byte. Essa combinação permite que as aplicações acessem dados persistentes diretamente por instruções de \textit{load} e \textit{store}, sem passar pela pilha de entrada e saída do sistema operacional.
 
@@ -7,7 +8,7 @@ As principais tecnologias de NVM candidatas à memória principal são a memóri
 \begin{itemize}
     \item \textbf{Latência assimétrica:} em geral, as escritas são mais lentas e consomem mais energia que as leituras, de modo que cada escrita adicional na NVM tem custo maior que uma leitura.
     \item \textbf{Resistência limitada a escritas (\textit{endurance}):} cada célula suporta um número finito de escritas antes de se desgastar, o que torna a vida útil do dispositivo inversamente proporcional ao volume de escritas que ele recebe. Técnicas de nivelamento de desgaste (\textit{wear leveling}) distribuem as escritas entre as células~\cite{qureshi2009startgap}, mas não reduzem o seu total.
-    \item \textbf{Densidade e ausência de \textit{refresh}:} as células não precisam ser periodicamente recarregadas~\cite{kultursay2013sttram}, e algumas tecnologias oferecem maior densidade que a DRAM, o que favorece memórias principais de grande capacidade~\cite{lee2009pcm, qureshi2009scalable}.
+    \item \textbf{Densidade e ausência de \textit{refresh}:} as células não precisam ser periodicamente recarregadas~\cite{kultursay2013sttram, boukhobza2018emerging}, e algumas tecnologias oferecem maior densidade que a DRAM, o que favorece memórias principais de grande capacidade~\cite{lee2009pcm, qureshi2009scalable}.
 \end{itemize}
 
 As latências de uma memória dependem do ponto em que são medidas: na célula ou em um pequeno arranjo, no chip completo ou pelo software. Como esses valores não são comparáveis entre si, as tabelas a seguir os apresentam separadamente, com um único critério de medição em cada uma.
@@ -38,7 +39,7 @@ As latências de uma memória dependem do ponto em que são medidas: na célula 
 
 \begin{table}[htbp]
     \centering
-    \caption[Latência de leitura de chips de DRAM e de NVM]{Latência de leitura, em nanossegundos, de chips de DRAM e de NVM, calculada com os tempos publicados em~\cite{everspin2019stddr4, ramaswamy2023nvdram}.}
+    \caption[Latência de leitura de chips de DRAM e de NVM]{Latência de leitura, em nanossegundos, de chips de DRAM e de NVM, calculada com os tempos publicados em~\cite{everspin2019stddr4, everspin2020emd4e, ramaswamy2023nvdram}.}
     \label{tab:LatenciaChip}
     {\small
         \begin{tabular}{@{}lcccccc@{}}
@@ -74,8 +75,11 @@ As latências de uma memória dependem do ponto em que são medidas: na célula 
     }
 \end{table}
 
-% [AUTHOR_INPUT: conferir nas fontes citadas as três características qualitativas acima; a leitura destas referências nesta revisão foi feita apenas pelos metadados verificados no Crossref.]
 
 Essas limitações se manifestaram no primeiro produto comercial de NVM endereçável por byte, a linha Intel Optane DC Persistent Memory, lançada em 2019, baseada na tecnologia 3D XPoint e conectada ao mesmo barramento DDR dos módulos de DRAM~\cite{peng2019optane}. Seu uso como memória principal encontrou dificuldades: a latência de leitura era de duas a três vezes a da DRAM, a vazão de escrita era limitada~\cite{yang2020optane}, e as plataformas que o suportavam exigiam ao menos um módulo de DRAM~\cite{baldassin2021survey}. Em 2022, a Intel iniciou o encerramento do negócio Optane~\cite{intel2022form10q}. Uma alternativa para conectar memórias persistentes é a interface CXL (\textit{Compute Express Link}), um padrão aberto que oferece acesso coerente à memória sobre a camada física do PCIe e não depende dos comandos específicos da DRAM~\cite{dassharma2024cxl}.
 
 As limitações do Optane, no entanto, eram de uma tecnologia específica. Há tecnologias de NVM bastante promissoras: arranjos de STT-MRAM e de SOT-MRAM alcançam leituras de 1,3 a 19~ns e de 1,4 a 11~ns, respectivamente (\autoref{tab:TecnologiasMemoria}), protótipos mais recentes atingem mais de 200~MHz em leituras aleatórias, na STT-MRAM~\cite{renesas2024isscc}, e chaveamento em 1~ns, na SOT-MRAM~\cite{huang2025sotmram}, e a NVDRAM já foi demonstrada em um chip de 32~Gb compatível com a interface LPDDR5~\cite{ramaswamy2023nvdram}. Esses resultados tornam atraente o uso da NVM como memória principal em substituição integral à DRAM (\autoref{fig:OrganizacoesHierarquia}b), organização que alia o desempenho dessas tecnologias à persistência e aproveita a densidade e a ausência de \textit{refresh} da NVM em toda a memória principal. Esse é o cenário-alvo desta tese: uma memória principal endereçável por byte, construída com uma das tecnologias descritas nesta seção e conectada ao processador por uma interface DDR ou CXL, sem dependência de um produto específico.
+
+
+%=====================================================================
+

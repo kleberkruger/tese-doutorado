@@ -1,0 +1,45 @@
+%=====================================================================
+\section{Memórias não voláteis} \label{sec:nvm}
+%=====================================================================
+
+As memórias não voláteis (NVMs), também referenciadas na literatura como memória persistente (PM), \textit{Storage Class Memory} (SCM) ou \textit{Non-Volatile Main Memory} (NVMM), preservam seu conteúdo na ausência de energia e são endereçáveis por byte. Essa combinação permite que as aplicações acessem dados persistentes diretamente por instruções de \textit{load} e \textit{store}, sem passar pela pilha de entrada e saída do sistema operacional.
+
+As principais tecnologias de NVM candidatas à memória principal são a memória de mudança de fase (PCM)~\cite{wong2010pcm, lee2009pcm}, a memória resistiva baseada em óxidos metálicos (ReRAM)~\cite{wong2012rram} e as memórias magnéticas STT-MRAM (\textit{Spin-Transfer Torque Magnetic RAM})~\cite{apalkov2013sttmram} e SOT-MRAM (\textit{Spin-Orbit Torque Magnetic RAM})~\cite{huang2025sotmram}. Apesar dos princípios físicos distintos, essas tecnologias compartilham três características que as diferenciam da DRAM e que orientam o projeto dos mecanismos discutidos nesta tese~\cite{boukhobza2018emerging}:
+
+\begin{itemize}
+    \item \textbf{Latência assimétrica:} as escritas são mais lentas e consomem mais energia que as leituras, de modo que cada escrita adicional na NVM tem custo maior que uma leitura.
+    \item \textbf{Resistência limitada a escritas (\textit{endurance}):} cada célula suporta um número finito de escritas antes de se desgastar, o que torna a vida útil do dispositivo proporcional ao volume de escritas que ele recebe. Técnicas de nivelamento de desgaste (\textit{wear leveling}) distribuem as escritas entre as células~\cite{qureshi2009startgap}, mas não reduzem o seu total.
+    \item \textbf{Densidade e ausência de \textit{refresh}:} as células não precisam ser periodicamente recarregadas, e algumas tecnologias oferecem maior densidade que a DRAM, o que favorece memórias principais de grande capacidade~\cite{lee2009pcm, qureshi2009scalable}.
+\end{itemize}
+
+A \autoref{tab:tecnologiasmemoria} quantifica essas características e as compara com as da DRAM e dos dispositivos de armazenamento secundário~\cite{mishra2024pmindexes}. Na maioria das NVMs, as escritas são mais lentas que as leituras, e a resistência a escritas da PCM, da ReRAM e do Optane é ordens de grandeza menor que a da DRAM. Em consequência, o volume de escritas na NVM afeta, ao mesmo tempo, o desempenho, o consumo de energia e a vida útil do sistema. Por esse motivo, as escritas adicionais introduzidas pelos mecanismos de consistência, discutidas na \autoref{sec:tecnicas}, são uma das principais métricas de avaliação desta tese.
+
+\begin{table}[htbp]
+    \centering
+    \caption[Propriedades das tecnologias de memória]{Propriedades das tecnologias de memória. Adaptada de Mishra et al.~\cite[Tab.~1]{mishra2024pmindexes}.}
+    \label{tab:tecnologiasmemoria}
+    {\small
+    \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}lcccccc@{}}
+            \toprule
+            \textbf{Tecnologia} & \textbf{Granularidade} & \textbf{Latência de} & \textbf{Latência de} & \textbf{Resistência} & \textbf{Persistente} & \textbf{Energia} \\
+            & \textbf{de acesso}     & \textbf{leitura}     & \textbf{escrita}     & \textbf{a escritas}  &                      & \textbf{por bit} \\
+            \midrule
+            DRAM                & 64~B                   & 50~ns                & 50~ns                & $>10^{15}$           & Não                  & 0,05~pJ          \\
+            PCM                 & 64~B                   & 50~ns                & 500~ns               & $10^{8}$--$10^{9}$   & Sim                  & 2--25~pJ         \\
+            STT-RAM             & 64~B                   & 10~ns                & 50~ns                & $>10^{15}$           & Sim                  & 0,1--2,5~pJ      \\
+            Memristor           & --                     & 10~ns                & 10~ns                & $10^{14}$            & Sim                  & --               \\
+            ReRAM               & 64~B                   & 10~ns                & 50~ns                & $10^{11}$            & Sim                  & 2,7~pJ           \\
+            Optane DCPMM        & 256~B                  & 90~ns                & 300~ns               & $10^{8}$             & Sim                  & --               \\
+            SSD                 & 4~KB                   & 25~$\mu$s            & 100--220~$\mu$s      & $10^{4}$--$10^{5}$   & Sim                  & $\sim$0,00002~pJ \\
+            HDD                 & 512~B                  & 5~ms                 & 5~ms                 & $>10^{15}$           & Sim                  & $10^{5}$~pJ      \\
+            \bottomrule
+        \end{tabular}
+    }
+\end{table}
+
+% [AUTHOR_INPUT: conferir nas fontes citadas as três características qualitativas acima; a leitura destas referências nesta revisão foi feita apenas pelos metadados verificados no Crossref.]
+
+Essas limitações se manifestaram no primeiro produto comercial de NVM endereçável por byte, a linha Intel Optane DC Persistent Memory, lançada em 2019, baseada na tecnologia 3D XPoint e conectada ao mesmo barramento DDR dos módulos de DRAM ~\cite{peng2019optane}. Seu uso como memória principal encontrou dificuldades: as latências do Optane, em particular as de escrita, eram maiores que as da DRAM, e as plataformas que o suportavam exigiam ao menos um módulo de DRAM ~\cite[p.~152:5]{baldassin2021survey}. Em 2022, a Intel anunciou o encerramento do negócio Optane ~\cite{intel2022form10q}, e a interface CXL (\textit{Compute Express Link}), que permite conectar dispositivos de memória por meio de um protocolo coerente sobre PCIe ~\cite{dassharma2024cxl}, tornou-se desde então o principal caminho para conectar memórias persistentes de grande capacidade.
+
+As limitações do Optane, no entanto, eram de uma tecnologia específica. Estudos mais recentes apontam tecnologias de NVM bastante promissoras: a STT-RAM e a ReRAM apresentam latência de leitura de 10~ns, inferior à da DRAM, e latência de escrita equivalente à dela (\autoref{tab:tecnologiasmemoria}), e protótipos de memórias magnetorresistivas já alcançam tempos de acesso de poucos nanossegundos, inferiores aos de um dispositivo DRAM ~\cite{renesas2024isscc, huang2025sotmram}. Esses resultados tornam atraente o uso da NVM como memória principal em substituição integral à DRAM (\autoref{fig:OrganizacoesHierarquia}b), organização que alia o desempenho dessas tecnologias à persistência e aproveita a densidade e a ausência de \textit{refresh} da NVM em toda a memória principal. Esse é o cenário-alvo desta tese: uma memória principal endereçável por byte, construída com uma das tecnologias descritas nesta seção e conectada ao processador por uma interface DDR ou CXL, sem dependência de um produto específico.

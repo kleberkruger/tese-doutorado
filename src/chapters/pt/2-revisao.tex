@@ -1,21 +1,19 @@
 \chapter{Fundamentação Teórica} \label{ch:Fundamentacao}
 
-Este capítulo apresenta os conceitos necessários para compreender o problema e a solução proposta nesta tese. A \autoref{sec:HierarquiaMemoria} revisa a organização da hierarquia de memória, as formas de integrar a NVM a essa hierarquia, o funcionamento das caches e as principais políticas de substituição. A \autoref{sec:HBMeHBF} apresenta as memórias empilhadas de alta largura de banda, formadas por DRAM, \textit{flash} ou NVM\@. A \autoref{sec:NVM} descreve as memórias não voláteis e o seu uso como memória principal. A \autoref{sec:CrashConsistency} define \textit{crash consistency}, o modelo de falhas adotado e as formas de delimitar as atualizações atômicas. A \autoref{sec:Tecnicas} apresenta a ordenação da persistência e as técnicas de atualização e recuperação, e a \autoref{sec:Epocas} descreve o \textit{checkpointing} baseado em épocas, sobre o qual o DONUTS é construído. Por fim, a \autoref{sec:PIM} apresenta os conceitos de \textit{Processing-in-Memory}.
+Este capítulo apresenta os conceitos necessários para compreender o problema e a solução proposta nesta tese. A \autoref{sec:HierarquiaMemoria} revisa a organização da hierarquia de memória, as formas de integrar a NVM a essa hierarquia, o funcionamento das caches e as principais políticas de substituição. A \autoref{sec:HBMeHBF} apresenta as memórias empilhadas de alta largura de banda, formadas por DRAM, \textit{flash} ou NVM. A \autoref{sec:NVM} descreve as memórias não voláteis e o seu uso como memória principal. A \autoref{sec:CrashConsistency} define \textit{crash consistency}, o modelo de falhas adotado e as formas de delimitar as atualizações atômicas. A \autoref{sec:Tecnicas} apresenta a ordenação da persistência e as técnicas de atualização e recuperação, e a \autoref{sec:Epocas} descreve o \textit{checkpointing} baseado em épocas, sobre o qual DONUTS é construído. Por fim, a \autoref{sec:PIM} apresenta os conceitos de \textit{Processing-in-Memory}.
 
 
 %=====================================================================
-
-
 \section{Hierarquia de memória e caches} \label{sec:HierarquiaMemoria}
 %=====================================================================
 
-As tecnologias de memória disponíveis oferecem compromissos distintos entre latência, capacidade e custo por bit: as mais rápidas são também as mais caras e, por isso, as de menor capacidade. A hierarquia de memória organiza essas tecnologias em níveis, de modo que os níveis mais próximos do processador sejam pequenos e rápidos, e os mais distantes, grandes e lentos. Como os programas exibem localidade temporal e espacial, a maior parte dos acessos é atendida pelos níveis superiores, aproximando o sistema da velocidade do nível mais rápido com a capacidade do nível mais lento~\cite{hennessy2025ca}.
+As tecnologias de memória disponíveis apresentam diferentes compromissos entre latência, capacidade e custo por bit: as memórias mais rápidas são também as mais caras e, por isso, as de menor capacidade. A hierarquia de memória organiza essas tecnologias em níveis, com os mais próximos do processador pequenos e rápidos, e os mais distantes, grandes e lentos. Como os programas exibem localidade temporal e espacial, a maior parte dos acessos é atendida pelos níveis mais próximos do processador, o que dá ao sistema um desempenho comparável ao do nível mais rápido, com a capacidade e o custo por bit dos níveis mais distantes~\cite{hennessy2025ca}.
 
-Desde os primeiros computadores, essa organização distingue dois níveis de memória com características tecnológicas contrastantes~\cite{baldassin2021survey}. A memória primária, ou memória principal, tem baixa latência de acesso, mas capacidade relativamente pequena e custo por bit elevado; é a única conectada diretamente ao processador por meio do barramento de memória. A memória secundária, ou armazenamento externo, oferece grande capacidade a um custo por bit menor, mas com latência muito maior, e é conectada a um barramento de entrada e saída mais lento. A distinção mais relevante para esta tese é que a memória principal é volátil, enquanto a memória secundária preserva seu conteúdo na ausência de energia. Entre o processador e a memória principal, uma ou mais camadas de cache, descritas na \autoref{subsec:Caches}, escondem parte da latência da memória principal.
+Desde os primeiros computadores, essa organização distingue dois níveis de memória com características tecnológicas contrastantes~\cite{baldassin2021survey}. A memória primária, ou memória principal, tem baixa latência de acesso, mas capacidade relativamente pequena e custo por bit elevado; é a única conectada diretamente ao processador por meio do barramento de memória. A memória secundária, ou armazenamento externo, oferece grande capacidade a um custo por bit menor, mas com latência muito maior, sendo conectada por um barramento de entrada e saída mais lento. A distinção mais relevante no padrão das arquiteturas atuais é que a memória principal é volátil, enquanto a memória secundária preserva seu conteúdo na ausência de energia. Entre o processador e a memória principal, uma ou mais camadas de cache (descritas na \autoref{subsec:Caches}) escondem parte da latência da memória principal.
 
 \subsection{Organizações da hierarquia com memória não volátil} \label{subsec:OrganizacoesHierarquia}
 
-As memórias não voláteis endereçáveis por byte, descritas na \autoref{sec:NVM}, combinam características dos dois níveis: são relativamente rápidas e endereçáveis por byte, como a memória principal, e têm grande capacidade e não volatilidade, como a memória secundária. Essa combinação admite diferentes organizações da hierarquia de memória, ilustradas na \autoref{fig:OrganizacoesHierarquia}~\cite{baldassin2021survey}.
+As memórias não voláteis endereçáveis por byte, descritas na \autoref{sec:NVM}, combinam características dos dois níveis: são relativamente rápidas e endereçáveis por byte, como a memória principal, e tem grande capacidade e não volatilidade, como a memória secundária. Essa combinação admite diferentes organizações da hierarquia de memória, ilustradas na \autoref{fig:OrganizacoesHierarquia}~\cite{baldassin2021survey}.
 
 \begin{figure}[htbp]
     \centering
@@ -24,15 +22,15 @@ As memórias não voláteis endereçáveis por byte, descritas na \autoref{sec:N
     \label{fig:OrganizacoesHierarquia}
 \end{figure}
 
-Na hierarquia de memória tradicional (\autoref{fig:OrganizacoesHierarquia}a), a NVM poderia apenas ocupar o lugar do dispositivo de armazenamento, como um dispositivo de blocos acessado por meio da pilha de entrada e saída do sistema operacional, o que desperdiçaria o seu endereçamento por byte~\cite{baldassin2021survey}. O potencial da NVM é aproveitado quando ela passa a compor a memória principal e é acessada diretamente pelo processador, por instruções de \textit{load} e \textit{store}, seja em conjunto ou substituindo a DRAM~\cite{boukhobza2018emerging}:
+Na hierarquia de memória tradicional (\autoref{fig:OrganizacoesHierarquia}a), a NVM poderia apenas ocupar o lugar do dispositivo de armazenamento, como um dispositivo de blocos acessado por meio da pilha de entrada e saída do sistema operacional, o que desperdiçaria o seu endereçamento por byte~\cite{baldassin2021survey}. O potencial da NVM é aproveitado quando ela passa a compor a memória principal e é acessada diretamente pelo processador por instruções de \textit{load} e \textit{store}, seja em conjunto ou em substituição à DRAM~\cite{boukhobza2018emerging}:
 
 \begin{itemize}
-    \item \textbf{NVM no lugar da DRAM (\autoref{fig:OrganizacoesHierarquia}b):} toda a memória principal é não volátil, e todo dado que deixa a cache é gravado diretamente no meio persistente, sem que o software precise decidir em qual memória cada dado é alocado.
+    \item \textbf{NVM no lugar da DRAM (\autoref{fig:OrganizacoesHierarquia}b):} toda a memória principal é não volátil, e todo dado que deixa a cache é gravado diretamente no meio persistente sem que o software precise decidir em qual memória cada dado é alocado.
     \item \textbf{Integração vertical (\autoref{fig:OrganizacoesHierarquia}c):} a DRAM atua como uma cache da NVM gerenciada pelo hardware. A organização é transparente ao software, mas não aproveita a persistência da NVM, pois a versão mais recente de um dado pode estar apenas na DRAM. Corresponde ao modo \textit{Memory Mode} do Intel Optane~\cite{peng2019optane}.
     \item \textbf{Integração horizontal (\autoref{fig:OrganizacoesHierarquia}d):} DRAM e NVM ocupam faixas distintas do espaço de endereçamento físico, e cabe ao software decidir onde cada dado é alocado e garantir a consistência dos dados persistentes. Corresponde ao modo \textit{App Direct} do Intel Optane~\cite{peng2019optane} e é a organização mais adotada pelos trabalhos de programação para memória persistente~\cite{baldassin2021survey}.
 \end{itemize}
 
-Em todas essas organizações, as caches do processador permanecem voláteis; algumas propostas consideram parte delas persistente~\cite{izraelevitz2016justdo}. Esta tese adota a organização da \autoref{fig:OrganizacoesHierarquia}b, na qual toda a memória principal é persistente.
+Em todas essas organizações, as caches do processador permanecem voláteis. No entanto, algumas propostas consideram parte delas persistente~\cite{izraelevitz2016justdo}. Esta tese adota a organização da \autoref{fig:OrganizacoesHierarquia}b, na qual toda a memória principal é persistente.
 
 \subsection{Organização das caches} \label{subsec:Caches}
 
@@ -150,13 +148,12 @@ A LRU e suas aproximações inserem todo bloco novo na posição de uso mais rec
     \label{fig:PoliticaRRIP}
 \end{figure}
 
+
 %=====================================================================
-
-
 \section{Memórias de Alta Largura de Banda} \label{sec:HBMeHBF}
 %=====================================================================
 
-A largura de banda é a quantidade de dados que a memória transfere por unidade de tempo, determinada pelo produto entre o número de bits da interface e a taxa de transferência de cada bit~\cite{lee2015smla}. As memórias DDR usam interfaces estreitas, limitadas pelo número de pinos do processador e pelas trilhas da placa: um canal DDR5-6400 de 64 bits, por exemplo, fornece no máximo 51,2~GB/s. Essa limitação é crítica em aplicações como o aprendizado de máquina, pois o poder de cálculo dos processadores cresceu mais rapidamente que a largura de banda das memórias~\cite{gholami2024aimemorywall}.
+A largura de banda é a quantidade de dados que a memória transfere por unidade de tempo, determinada pelo produto entre o número de bits da interface e a taxa de transferência de cada bit~\cite{lee2015smla}. As memórias DDR usam interfaces estreitas, limitadas pelo número de pinos do processador e pelas trilhas da placa: um canal DDR5-6400 de 64 bits, por exemplo, fornece no máximo 51,2~GB/s. Essa limitação é crítica em aplicações como aprendizado de máquina, pois o poder de cálculo dos processadores cresceu mais rapidamente que a largura de banda das memórias~\cite{gholami2024aimemorywall}.
 
 O empilhamento 3D contorna essa limitação ao aproximar a memória do processador. Como ilustrado na \autoref{fig:HBMHBF}, chips de memória (\textit{dies}) são empilhados sobre um \textit{die} lógico e interligados por vias que atravessam o silício, denominadas TSVs (\textit{Through-Silicon Vias})~\cite{lee2014hbm, jun2017hbm}. A pilha fica no mesmo encapsulamento do processador, e ambos são conectados por um \textit{interposer} de silício, que comporta milhares de ligações curtas, uma quantidade inviável nas trilhas de uma placa de circuito impresso.
 
@@ -171,7 +168,7 @@ Essa organização não depende do tipo de célula de memória: os \textit{dies}
 
 \subsection{\textit{High Bandwidth Memory}} \label{subsec:HBM}
 
-A HBM é formada por \textit{dies} de DRAM e, portanto, volátil. Sua alta largura de banda decorre da interface larga, e não de uma frequência elevada. Na HBM2, a interface de cada pilha tem 1024 bits, divididos em 8 canais independentes; a 2~Gb/s por pino, ela transfere $1024 \times 2 / 8 = 256$~GB/s~\cite{jesd235a}. As gerações seguintes ampliaram a taxa por pino, o número de canais e, na HBM4, a própria interface, que passou a 2048 bits. Com isso, como mostrado na \autoref{tab:HBMHBF}, a largura de banda por pilha chegou a 2~TB/s, o equivalente a cerca de 40 canais DDR5-6400.
+A HBM é formada por \textit{dies} de DRAM e, portanto, volátil. Sua alta largura de banda decorre da interface larga, e não de uma frequência elevada. Na HBM2, a interface de cada pilha tem 1024 bits, divididos em 8 canais independentes. A 2~Gb/s por pino transfere $1024 \times 2 / 8 = 256$~GB/s~\cite{jesd235a}. As gerações seguintes ampliaram a taxa por pino, o número de canais e, na HBM4, a própria interface, que passou para 2048 bits. Com isso, como mostrado na \autoref{tab:HBMHBF}, a largura de banda por pilha chegou a 2~TB/s, o equivalente a cerca de 40 canais DDR5-6400.
 
 \begin{table}[htbp]
     \centering
@@ -202,12 +199,11 @@ Como a leitura de uma célula NAND é lenta, a largura de banda da HBF provém d
 
 Por essas características, a HBF é projetada para complementar a HBM, e não para substituí-la, guardando dados volumosos que são muito lidos e pouco modificados, como os pesos dos grandes modelos de linguagem. Son et al.~\cite{son2026hbf} avaliaram, por simulação, a substituição de sete das oito pilhas HBM4 de uma GPU por pilhas HBF: a capacidade de memória passa de 288 para 3620~GB, com a mesma largura de banda total de leitura, 12,8~TB/s, mas a largura de banda de escrita da HBF é de apenas 0,112~TB/s. O estudo conclui que o ganho depende de manter a largura de banda de leitura próxima à da HBM e que as escritas podem esgotar a vida útil da \textit{flash}.
 
-\subsection{Empilhamento de NVMs endereçáveis por byte} \label{subsec:NVMEmpilhada}
+\subsection{\textit{High Bandwidth Non-Volatile Memory}} \label{subsec:NVMEmpilhada}
 
 As duas alternativas anteriores atendem apenas em parte aos requisitos desta tese: a HBM pode ser usada como memória principal, mas é volátil, e a HBF é persistente, mas o acesso por páginas, a latência e a baixa resistência a escritas a tornam inadequada para receber diretamente as remoções da cache. A terceira alternativa, formar a pilha com NVMs endereçáveis por byte, como a PCM, a STT-MRAM e a ReRAM (\autoref{sec:NVM}), reúne a persistência e o acesso em granularidade fina à largura de banda do empilhamento.
 
-% [VERIFY: conferir em hosseini2022near3d a avaliação da pilha de PCM no lugar da DRAM; o artigo não pôde ser lido nesta revisão.]
-A literatura já avaliou pilhas com NVM, tanto no lugar da DRAM~\cite{hosseini2022near3d} quanto combinada a ela~\cite{hong2024scm}. Como os padrões HBM atuais especificam \textit{dies} de DRAM, uma versão com NVM exigiria adaptar a temporização da interface e o controlador de memória, mas não a organização da pilha. Além disso, o \textit{die} lógico pode abrigar unidades de processamento junto aos dados, abordagem discutida na \autoref{sec:PIM}.
+A literatura já avaliou pilhas em que a NVM substitui a DRAM~\cite{hosseini2022near3d} ou é combinada com ela~\cite{hong2024scm}. Como os padrões HBM atuais especificam \textit{dies} de DRAM, uma versão com NVM exigiria adaptar a temporização da interface e o controlador de memória às latências da nova tecnologia. Além disso, o \textit{die} lógico pode abrigar unidades de processamento junto aos dados, abordagem discutida na \autoref{sec:PIM}.
 
 
 %=====================================================================
@@ -216,7 +212,7 @@ A literatura já avaliou pilhas com NVM, tanto no lugar da DRAM~\cite{hosseini20
 
 As memórias não voláteis (NVMs), também referenciadas na literatura como memória persistente (PM), \textit{Storage Class Memory} (SCM) ou \textit{Non-Volatile Main Memory} (NVMM), preservam seu conteúdo na ausência de energia e são endereçáveis por byte. Essa combinação permite que as aplicações acessem dados persistentes diretamente por instruções de \textit{load} e \textit{store}, sem passar pela pilha de entrada e saída do sistema operacional.
 
-As principais tecnologias de NVM candidatas à memória principal são a memória de mudança de fase (PCM)~\cite{wong2010pcm, lee2009pcm}, a memória resistiva baseada em óxidos metálicos (ReRAM)~\cite{wong2012rram}, a memória ferroelétrica (FeRAM), como a NVDRAM~\cite{ramaswamy2023nvdram}, e as memórias magnéticas STT-MRAM (\textit{Spin-Transfer Torque Magnetic RAM})~\cite{apalkov2013sttmram} e SOT-MRAM (\textit{Spin-Orbit Torque Magnetic RAM})~\cite{huang2025sotmram}. Apesar dos princípios físicos distintos, essas tecnologias compartilham, em graus variados, três características que as diferenciam da DRAM e que orientam o projeto dos mecanismos discutidos nesta tese~\cite{boukhobza2018emerging, liu2021nvmm}:
+As principais tecnologias de NVM candidatas à memória principal são a memória de mudança de fase (PCM)~\cite{wong2010pcm, lee2009pcm}, a memória resistiva baseada em óxidos metálicos (ReRAM)~\cite{wong2012rram}, a memória ferroelétrica (FeRAM)~\cite{ramaswamy2023nvdram} e as memórias magnéticas STT-MRAM (\textit{Spin-Transfer Torque Magnetic RAM})~\cite{apalkov2013sttmram} e SOT-MRAM (\textit{Spin-Orbit Torque Magnetic RAM})~\cite{huang2025sotmram}. Apesar dos princípios físicos distintos, essas tecnologias compartilham em diferentes graus três características que as diferenciam da DRAM~\cite{boukhobza2018emerging, liu2021nvmm}:
 
 \begin{itemize}
     \item \textbf{Latência assimétrica:} em geral, as escritas são mais lentas e consomem mais energia que as leituras, de modo que cada escrita adicional na NVM tem custo maior que uma leitura.
@@ -224,79 +220,59 @@ As principais tecnologias de NVM candidatas à memória principal são a memóri
     \item \textbf{Densidade e ausência de \textit{refresh}:} as células não precisam ser periodicamente recarregadas~\cite{kultursay2013sttram, boukhobza2018emerging}, e algumas tecnologias oferecem maior densidade que a DRAM, o que favorece memórias principais de grande capacidade~\cite{lee2009pcm, qureshi2009scalable}.
 \end{itemize}
 
-As latências de uma memória dependem do ponto em que são medidas: na célula ou em um pequeno arranjo, no chip completo ou pelo software. Como esses valores não são comparáveis entre si, as tabelas a seguir os apresentam separadamente, com um único critério de medição em cada uma.
-
-\paragraph{Célula e arranjo} A \autoref{tab:TecnologiasMemoria} apresenta as faixas compiladas por Pentecost et al.~\cite{pentecost2022nvmexplorer} a partir de resultados publicados, em sua maioria, nas conferências ISSCC, IEDM e VLSI entre 2017 e 2020; a leitura da PCM, ausente nesses resultados, foi complementada pelos autores com outras fontes. São tempos de células e arranjos, que não incluem a interface nem o controlador de memória. A resistência a escritas da PCM, da ReRAM e da FeRAM fica abaixo da declarada para a DRAM, superior a $10^{15}$~\cite{ramaswamy2023nvdram}, e, com exceção da SOT-MRAM, as escritas podem ser bem mais lentas que as leituras. Em consequência, o volume de escritas na NVM afeta, ao mesmo tempo, o desempenho, o consumo de energia e a vida útil do sistema. Por esse motivo, as escritas adicionais introduzidas pelos mecanismos de consistência, discutidas na \autoref{sec:Tecnicas}, são uma das principais métricas de avaliação desta tese.
+A \autoref{tab:TecnologiasMemoria} quantifica essas características e as compara com as da DRAM e dos dispositivos de armazenamento~\cite{mishra2024pmindexes}. Nesses valores, a STT-RAM e a ReRAM leem com latência inferior à da DRAM, e todas as NVMs ficam ao menos duas ordens de grandeza à frente dos dispositivos de armazenamento. Na maioria das NVMs, porém, as escritas são mais lentas que as leituras: na PCM, por exemplo, uma escrita leva dez vezes o tempo de uma leitura. Além disso, as células costumam ter menor resistência a escritas: as da PCM, da ReRAM e do Optane suportam entre $10^{8}$ e $10^{11}$ ciclos, contra mais de $10^{15}$ na DRAM. Em consequência, o volume de escritas na NVM afeta, ao mesmo tempo, o desempenho, o consumo de energia e a vida útil do sistema. Por esse motivo, as escritas adicionais introduzidas pelos mecanismos de consistência, discutidas na \autoref{sec:Tecnicas}, são uma importante métrica de avaliação.
 
 \begin{table}[htbp]
     \centering
-    \caption[Características das NVMs em células e arranjos]{Características das NVMs em células e arranjos. Adaptada de Pentecost et al.~\cite[Tab.~I]{pentecost2022nvmexplorer}.}
+    \caption[Propriedades das tecnologias de memória]{Propriedades das tecnologias de memória. Adaptada de Mishra et al.~\cite[Tab.~1]{mishra2024pmindexes}.}
     \label{tab:TecnologiasMemoria}
+    {\small
+    \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}lccccc@{}}
+            \toprule
+            \textbf{Tecnologia} & \textbf{Granularidade} & \textbf{Latência de} & \textbf{Latência de} & \textbf{Resistência} & \textbf{Persistente} \\
+            & \textbf{de acesso}     & \textbf{leitura}     & \textbf{escrita}     & \textbf{a escritas}  & \\
+            \midrule
+            DRAM                & 64~B                   & 50~ns                & 50~ns                & $>10^{15}$           & Não \\
+            PCM                 & 64~B                   & 50~ns                & 500~ns               & $10^{8}$--$10^{9}$   & Sim \\
+            STT-RAM             & 64~B                   & 10~ns                & 50~ns                & $>10^{15}$           & Sim \\
+            Memristor           & --                     & 10~ns                & 10~ns                & $10^{14}$            & Sim \\
+            ReRAM               & 64~B                   & 10~ns                & 50~ns                & $10^{11}$            & Sim \\
+            Optane DCPMM        & 256~B                  & 90~ns                & 300~ns               & $10^{8}$             & Sim \\
+            SSD                 & 4~KB                   & 25~$\mu$s            & 100--220~$\mu$s      & $10^{4}$--$10^{5}$   & Sim \\
+            HDD                 & 512~B                  & 5~ms                 & 5~ms                 & $>10^{15}$           & Sim \\
+            \bottomrule
+        \end{tabular}
+    }
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption[Melhores valores demonstrados pela indústria para cada tecnologia]{Melhores valores demonstrados pela indústria para cada tecnologia. Adaptada de Hellenbrand et al.~\cite[Tab.~II]{hellenbrand2024nvm}.}
+    \label{tab:MelhoresValoresNVM}
     {\small
         \begin{tabular}{@{}lccc@{}}
             \toprule
-            \textbf{Tecnologia} & \textbf{Leitura (ns)} & \textbf{Escrita (ns)} & \textbf{Resistência a escritas (ciclos)} \\
+            \textbf{Tecnologia} & \textbf{Latência de leitura} & \textbf{Latência de escrita}                & \textbf{Resistência a escritas} \\
             \midrule
-            PCM                 & 1--100                & 10--30.000            & $10^{5}$--$10^{11}$                      \\
-            ReRAM               & 3,3--2.000            & 5--100.000            & $10^{3}$--$10^{8}$                       \\
-            FeRAM               & 14                    & 14--1.000             & $10^{4}$--$10^{11}$                      \\
-            STT-MRAM            & 1,3--19               & 2--200                & $10^{5}$--$10^{15}$                      \\
-            SOT-MRAM            & 1,4--11               & 0,35--17              & --                                       \\
-            \bottomrule
-        \end{tabular}
-    }
-\end{table}
-% Na fonte, a leitura da PCM está entre colchetes, com fundo cinza: não provém de publicações recentes, e sim de simulação, publicações mais antigas ou consulta a especialistas.
-
-\paragraph{Chip completo} Em um chip de memória principal, o tempo de um acesso também depende do estado do banco. Na DRAM e nas NVMs com organização semelhante, os dados são acessados por meio de um \textit{row buffer}, que mantém a última linha (\textit{row}) lida do arranjo de células~\cite{kultursay2013sttram}. Se a linha desejada já está aberta, basta ler o dado no \textit{row buffer}, o que leva o tempo $t_{AA}$. Se não há linha aberta, é preciso antes ativar a linha desejada ($t_{RCD} + t_{AA}$). Se há outra linha aberta, também é preciso fechá-la ($t_{RP} + t_{RCD} + t_{AA}$). A \autoref{tab:LatenciaChip} aplica esse cálculo aos tempos publicados de dois chips de NVM e da DRAM com a qual cada fabricante os compara. Com a linha aberta, as NVMs se aproximam da DRAM; a diferença está na ativação da linha e, na NVDRAM, também em seu fechamento, quando parte dos dados lidos é regravada nas células.
-
-\begin{table}[htbp]
-    \centering
-    \caption[Latência de leitura de chips de DRAM e de NVM]{Latência de leitura, em nanossegundos, de chips de DRAM e de NVM, calculada com os tempos publicados em~\cite{everspin2019stddr4, everspin2020emd4e, ramaswamy2023nvdram}.}
-    \label{tab:LatenciaChip}
-    {\small
-        \begin{tabular}{@{}lcccccc@{}}
-            \toprule
-            \textbf{Memória}  & $t_{AA}$ & $t_{RCD}$ & $t_{RP}$ & \textbf{Linha aberta} & \textbf{Linha fechada} & \textbf{Outra linha aberta} \\
-            \midrule
-            DRAM DDR4-2666    & 13,5     & 13,5      & 13,5     & 13,5                  & 27                     & 40,5                        \\
-            STT-MRAM Everspin & 15       & 135       & 7,5      & 15                    & 150                    & 157,5                       \\
-            \midrule
-            DRAM LPDDR5       & 22       & 18        & 18       & 22                    & 40                     & 58                          \\
-            NVDRAM Micron     & 26       & 85        & 80       & 26                    & 111                    & 191                         \\
+            DRAM                & $\sim$10~ns                  & $\sim$10~ns                                 & $10^{16}$                       \\
+            FeRAM               & 2~ns                         & 2~ns                                        & $10^{15}$                       \\
+            PCM                 & $\leq$30~ns                  & $\leq$20~ns                                 & $>10^{7}$                       \\
+            ReRAM               & $<$5~ns                      & 5/1~ns (\textit{set}/\textit{reset})        & $10^{12}$                       \\
+            STT-MRAM            & 4~ns                         & 1,5~ns                                      & $10^{16}$                       \\
             \bottomrule
         \end{tabular}
     }
 \end{table}
 
-\paragraph{Sistema} Yang et al.~\cite{yang2020optane} mediram, por software, a latência do Intel Optane DC Persistent Memory e da DRAM na mesma máquina (\autoref{tab:LatenciaOptane}). A leitura de 8~bytes inclui a rede do processador, o controlador de memória e o acesso à célula, e a aleatória é mais lenta que a sequencial porque não aproveita o \textit{buffer} interno do módulo, que guarda blocos de 256~bytes. A escrita, por sua vez, é concluída quando o dado chega à fila do controlador de memória, que é protegida contra quedas de energia pelo recurso ADR (\textit{Asynchronous DRAM Refresh}), e por isso leva quase o mesmo tempo nas duas memórias. Ela não mede, portanto, a gravação na célula, que o software não consegue observar~\cite{izraelevitz2019optane}. O custo das escritas aparece na vazão: um módulo Optane atinge 6,6~GB/s de leitura, mas apenas 2,3~GB/s de escrita~\cite{yang2020optane}.
+A NVM endereçável por byte chegou aos servidores com a linha Intel Optane DC Persistent Memory, lançada em 2019, baseada na tecnologia 3D XPoint e conectada ao mesmo barramento DDR dos módulos de DRAM~\cite{peng2019optane}. Suas latências eram maiores que as da DRAM, sua vazão de escrita era limitada~\cite{yang2020optane}, e as plataformas que a suportavam exigiam ao menos um módulo de DRAM~\cite{baldassin2021survey}. Em 2022, a Intel iniciou o encerramento do negócio Optane~\cite{intel2022form10q}, pois a produção não alcançou a escala necessária para torná-lo lucrativo~\cite{hellenbrand2024nvm}. O desenvolvimento das demais tecnologias, entretanto, prosseguiu tanto na indústria quanto na academia.
 
-\begin{table}[htbp]
-    \centering
-    \caption[Latência do Optane e da DRAM medida por software]{Latência, em nanossegundos, do Optane e da DRAM medida por software~\cite{yang2020optane}.}
-    \label{tab:LatenciaOptane}
-    {\small
-        \begin{tabular}{@{}lcccc@{}}
-            \toprule
-            \textbf{Memória} & \textbf{Leitura}    & \textbf{Leitura}   & \textbf{Escrita}            & \textbf{Escrita}         \\
-            & \textbf{sequencial} & \textbf{aleatória} & \textbf{(\texttt{ntstore})} & \textbf{(\texttt{clwb})} \\
-            \midrule
-            DRAM             & 81                  & 101                & 86                          & 57                       \\
-            Optane           & 169                 & 305                & 90                          & 62                       \\
-            \bottomrule
-        \end{tabular}
-    }
-\end{table}
+A STT-MRAM é produzida em massa como memória embarcada desde 2019~\cite{hellenbrand2024nvm}, e chips de STT-MRAM e de memória ferroelétrica já foram demonstrados com dezenas de gigabits de capacidade e interfaces padronizadas de DRAM, como a DDR4 e a LPDDR5~\cite{hatsuda2025mram, ramaswamy2023nvdram}. No caso da memória ferroelétrica, a densidade por área supera a da DRAM planar de geração 1$\beta$ do mesmo fabricante~\cite{ramaswamy2023nvdram}. Por sua resistência a escritas, a MRAM é apontada como a tecnologia mais bem posicionada para substituir, no futuro, a SRAM e a DRAM~\cite{hellenbrand2024nvm}. O principal desafio para essa substituição é produzir essas memórias em larga escala, com custo por bit competitivo com o da DRAM~\cite{hellenbrand2024nvm, wang2026mram}. Além disso, a latência e a resistência limitada ainda tornam importante reduzir o número de escritas na NVM. Os mecanismos de consistência, porém, introduzem escritas adicionais, e é esse custo que esta tese busca reduzir.
 
-
-Essas limitações se manifestaram no primeiro produto comercial de NVM endereçável por byte, a linha Intel Optane DC Persistent Memory, lançada em 2019, baseada na tecnologia 3D XPoint e conectada ao mesmo barramento DDR dos módulos de DRAM~\cite{peng2019optane}. Seu uso como memória principal encontrou dificuldades: a latência de leitura era de duas a três vezes a da DRAM, a vazão de escrita era limitada~\cite{yang2020optane}, e as plataformas que o suportavam exigiam ao menos um módulo de DRAM~\cite{baldassin2021survey}. Em 2022, a Intel iniciou o encerramento do negócio Optane~\cite{intel2022form10q}. Uma alternativa para conectar memórias persistentes é a interface CXL (\textit{Compute Express Link}), um padrão aberto que oferece acesso coerente à memória sobre a camada física do PCIe e não depende dos comandos específicos da DRAM~\cite{dassharma2024cxl}.
-
-As limitações do Optane, no entanto, eram de uma tecnologia específica. Há tecnologias de NVM bastante promissoras: arranjos de STT-MRAM e de SOT-MRAM alcançam leituras de 1,3 a 19~ns e de 1,4 a 11~ns, respectivamente (\autoref{tab:TecnologiasMemoria}), protótipos mais recentes atingem mais de 200~MHz em leituras aleatórias, na STT-MRAM~\cite{renesas2024isscc}, e chaveamento em 1~ns, na SOT-MRAM~\cite{huang2025sotmram}, e a NVDRAM já foi demonstrada em um chip de 32~Gb compatível com a interface LPDDR5~\cite{ramaswamy2023nvdram}. Esses resultados tornam atraente o uso da NVM como memória principal em substituição integral à DRAM (\autoref{fig:OrganizacoesHierarquia}b), organização que alia o desempenho dessas tecnologias à persistência e aproveita a densidade e a ausência de \textit{refresh} da NVM em toda a memória principal. Esse é o cenário-alvo desta tese: uma memória principal endereçável por byte, construída com uma das tecnologias descritas nesta seção e conectada ao processador por uma interface DDR ou CXL, sem dependência de um produto específico.
+O projeto desta tese considera um sistema em que a NVM substitui integralmente a DRAM como memória principal (\autoref{fig:OrganizacoesHierarquia}b), sem depender de um produto específico. Essa organização torna persistente toda a memória principal e aproveita nela a densidade e a ausência de \textit{refresh} da NVM. A conexão com o processador pode seguir o padrão DDR, já consolidado na indústria e adotado em chips de STT-MRAM~\cite{everspin2020emd4e, hatsuda2025mram}, aproveitando grande parte da infraestrutura existente. Outra alternativa é o CXL (\textit{Compute Express Link}), um padrão aberto que oferece acesso coerente à memória sobre a camada física do PCIe~\cite{dassharma2024cxl}. Por não depender dos comandos específicos da DRAM, ele facilita a adoção de diferentes tecnologias de NVM\@.
 
 
 %=====================================================================
-
-
 \section{\textit{Crash consistency}} \label{sec:CrashConsistency}
 %=====================================================================
 
@@ -326,8 +302,6 @@ Os mecanismos baseados em software obtêm informação precisa sobre quais escri
 
 
 %=====================================================================
-
-
 \section{Técnicas de atualização e recuperação} \label{sec:Tecnicas}
 %=====================================================================
 
